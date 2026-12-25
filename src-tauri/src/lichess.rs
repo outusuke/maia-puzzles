@@ -67,12 +67,14 @@ fn matches(line: &str, min: i32, max: i32, theme: &str) -> bool {
         && (theme.is_empty() || cols.get(7).is_some_and(|t| t.split_whitespace().any(|x| x == theme)))
 }
 
-const MAGIC: &[u8; 8] = b"PZPACK03";
+const MAGIC: &[u8; 8] = b"PZPACK04";
 // earlier layouts stay readable if the download is gone
-const OLD_MAGICS: [&[u8]; 2] = [b"PZPACK01", b"PZPACK02"];
+const OLD_MAGICS: [&[u8]; 3] = [b"PZPACK01", b"PZPACK02", b"PZPACK03"];
 // the full database makes a pack bigger than the download
 const MIN_POPULARITY: i32 = 90;
 const MIN_PLAYS: u32 = 1000;
+// per 100 rating points, to keep the pack around 10 MB
+const MAX_PER_BUCKET: u32 = 5000;
 const BLOCK_BYTES: usize = 128 * 1024;
 const PER_BLOCK: usize = 10;
 const ENTRY_BYTES: usize = 14;
@@ -121,6 +123,7 @@ fn build_pack(source: &Path, pack: &Path) -> std::io::Result<()> {
     let mut pending: BTreeMap<u16, String> = BTreeMap::new();
     let mut index = Vec::new();
     let mut offset = 0;
+    let mut kept: BTreeMap<u16, u32> = BTreeMap::new();
     for line in BufReader::new(reader).lines() {
         let line = line?;
         let cols: Vec<&str> = line.split(',').collect();
@@ -129,6 +132,11 @@ fn build_pack(source: &Path, pack: &Path) -> std::io::Result<()> {
             continue;
         }
         let key = bucket(rating);
+        let count = kept.entry(key).or_default();
+        if *count >= MAX_PER_BUCKET {
+            continue;
+        }
+        *count += 1;
         let rows = pending.entry(key).or_default();
         rows.push_str(&line);
         rows.push('\n');
@@ -332,6 +340,18 @@ mod tests {
         assert!(!keeps(&ROW.replace(",95,8000,", ",89,8000,")));
         assert!(!keeps(&ROW.replace(",95,8000,", ",95,999,")));
         assert!(keeps("id,fen,moves,1500"));
+    }
+
+    #[test]
+    fn caps_each_rating_bucket() {
+        let dir = std::env::temp_dir().join(format!("puzzlecap-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let (source, pack) = (dir.join("db.csv"), dir.join("db.pack"));
+        fs::write(&source, format!("{ROW}\n").repeat(MAX_PER_BUCKET as usize + 1)).unwrap();
+        build_pack(&source, &pack).unwrap();
+        let all = pick(&pack, 1800, 1899, "", usize::MAX).unwrap();
+        assert_eq!(all.len(), MAX_PER_BUCKET as usize);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
