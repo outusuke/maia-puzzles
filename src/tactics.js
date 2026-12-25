@@ -1,0 +1,246 @@
+const tx = Object.fromEntries(
+  ["Board", "Promo", "Form", "Pick", "Min", "Max", "Theme", "Status", "Hint", "Solve", "Next",
+    "Back", "Fwd", "Sf", "SfOut", "Maia", "MaiaOut", "Rating"]
+    .map((n) => [n.toLowerCase(), document.getElementById("tactics" + n)]));
+const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+let txList = [], txIndex = 0, txStep = 0, txFen = START_FEN, txLast = null;
+let txSelected = null, txTargets = [], txFlip = false, txBusy = true;
+let txPlayed = [], txShown = null, txArrows = { sf: [], maia: [] };
+
+let txPath = "";
+
+for (let r = 600; r <= 2600; r += 100) tx.rating.add(new Option(`Maia ${r}`, r));
+tx.rating.value = prefs?.hiRating || "1500";
+tx.rating.addEventListener("change", savePrefs);
+
+function hiPct(p) { return `${(p * 100).toFixed(p < 0.1 ? 1 : 0)}%`; }
+
+function hiArrowsFrom(moves) {
+  if (!moves) return [];
+  return moves.moves.slice(0, 2).map((m) => {
+    const sq = uciToSquares(m.uci);
+    return sq ? { from: sq[0], to: sq[1], brush: "human", opacity: 0.5 + 0.4 * m.prob } : null;
+  }).filter(Boolean);
+}
+
+function formatEngineEval(line) {
+  if (line.mate !== null && line.mate !== undefined) return line.mate === 0 ? "#" : `#${line.mate}`;
+  const pawns = (line.scoreCp || 0) / 100;
+  return (pawns > 0 ? "+" : "") + pawns.toFixed(2);
+}
+
+let txModel = null;
+async function txModelId() {
+  txModel ||= (await invoke("list_models"))[0];
+  if (!txModel) throw new Error("This build has no Maia-3 model bundled.");
+  return txModel;
+}
+
+function txSetPath(path) {
+  txPath = path;
+  tx.pick.textContent = path.split(/[\\/]/).pop() || "Choose file";
+  tx.pick.title = path;
+}
+
+try { txSetPath(localStorage.getItem("puzzlePath") || ""); } catch {}
+
+function txRender() {
+  const key = [txFen, tx.sf.checked, tx.maia.checked, tx.rating.value].join("|");
+  if (key !== txShown) txAnalyse(key);
+  renderChessBoard(tx.board, txFen, {
+    interactive: !txBusy,
+    flipped: txFlip,
+    lastMove: txLast,
+    selected: txSelected,
+    legalTargets: txTargets,
+    arrows: txArrows.sf.concat(txArrows.maia),
+    canDrag: (piece) => !txBusy && isPieceOfColor(piece, sideToMove(txFen)),
+    onGrab: txClick,
+    onSquareClick: txClick,
+    onDeselect: () => { txClearSelection(); txRender(); },
+    onDropMove: (from, to) => {
+      if (txSelected === from && txTargets.length && !txTargets.includes(to)) return txRender();
+      txClearSelection();
+      txAttempt(from, to);
+    },
+  });
+}
+
+function txAnalyse(key) {
+  txShown = key;
+  txArrows = { sf: [], maia: [] };
+  tx.sfout.textContent = tx.sf.checked ? "Thinking…" : "";
+  tx.maiaout.textContent = tx.maia.checked ? "Thinking…" : "";
+  const fen = txFen, ucis = txPlayed.slice(), startFen = txList[txIndex]?.fen || START_FEN;
+  const stale = () => key !== txShown;
+  if (tx.sf.checked) txStockfish(fen, stale);
+  if (tx.maia.checked) txMaia(startFen, ucis, stale);
+}
+
+async function txStockfish(fen, stale) {
+  try {
+    const lines = await invoke("engine_lines", { fen, depth: 14, multipv: 3 });
+    if (stale()) return;
+    tx.sfout.textContent = lines.length ? "" : "No moves to analyze.";
+    for (const line of lines) {
+      const row = document.createElement("div");
+      row.textContent = `${formatEngineEval(line)}  ${line.sans.slice(0, 6).join(" ")}`;
+      tx.sfout.appendChild(row);
+    }
+    const best = lines[0]?.ucis.length && uciToSquares(lines[0].ucis[0]);
+    txArrows.sf = best ? [{ from: best[0], to: best[1], brush: "blue" }] : [];
+    txRender();
+  } catch (err) {
+    if (!stale()) tx.sfout.textContent = String(err);
+  }
+}
+
+async function txMaia(startFen, ucis, stale) {
+  try {
+    await invoke("start_insights_engine", { command: await txModelId() });
+    const rating = Number(tx.rating.value);
+    const data = await invoke("human_moves", { startFen, ucis, played: null, ratings: [rating], rating });
+    if (stale()) return;
+    tx.maiaout.textContent = data.moves.length
+      ? data.moves.slice(0, 4).map((m) => `${m.san} ${hiPct(m.prob)}`).join(" · ")
+      : "No moves to analyze.";
+    txArrows.maia = hiArrowsFrom(data);
+    txRender();
+  } catch (err) {
+    if (!stale()) tx.maiaout.textContent = "Maia isn't available: " + err;
+  }
+}
+
+function txSeek(count) {
+  const puzzle = txList[txIndex];
+  txPlayed = puzzle.ucis.slice(0, count);
+  txFen = count ? puzzle.fens[count - 1] : puzzle.fen;
+  txLast = count ? uciToSquares(puzzle.ucis[count - 1]) : null;
+  tx.back.disabled = count === 0;
+  tx.fwd.disabled = count === puzzle.ucis.length;
+  txRender();
+}
+
+function txClearSelection() { txSelected = null; txTargets = []; }
+
+async function txClick(sq) {
+  if (txBusy) return;
+  if (txSelected && txTargets.includes(sq)) {
+    const from = txSelected;
+    txClearSelection();
+    return txAttempt(from, sq);
+  }
+  const piece = fenToBoard(txFen)[sq];
+  if (!piece || !isPieceOfColor(piece, sideToMove(txFen))) {
+    txClearSelection();
+    return txRender();
+  }
+  if (txSelected === sq) return;
+  txSelected = sq;
+  txTargets = [];
+  txRender();
+  const fen = txFen;
+  const targets = await invoke("scratch_legal_targets", { fen, square: sq }).catch(() => []);
+  if (txSelected !== sq || txFen !== fen) return;
+  txTargets = targets;
+  txRender();
+}
+
+async function txAttempt(from, to) {
+  const puzzle = txList[txIndex], fen = txFen;
+  let promotion = null;
+  if (needsPromotionMove(fen, from, to)) {
+    promotion = await askPromotion(tx.promo, sideToMove(fen)[0]);
+  }
+  const move = await invoke("scratch_try_move", { fen, from, to, promotion }).catch(() => null);
+  if (!move || txBusy || txFen !== fen || txList[txIndex] !== puzzle) return txRender();
+  // any mate counts, as on Lichess
+  const mate = move.san.endsWith("#");
+  if (move.uci !== puzzle.ucis[txStep] && !mate) {
+    tx.status.textContent = "Not quite. Try again.";
+    return txRender();
+  }
+  txFen = move.fen;
+  txPlayed = puzzle.ucis.slice(0, txStep).concat(move.uci);
+  txLast = uciToSquares(move.uci);
+  if (mate || txStep + 1 >= puzzle.ucis.length) return txDone("Solved!");
+  txBusy = true;
+  txRender();
+  await new Promise((r) => setTimeout(r, 350));
+  if (txList[txIndex] !== puzzle || !txBusy) return;
+  txFen = puzzle.fens[txStep + 1];
+  txPlayed = puzzle.ucis.slice(0, txStep + 2);
+  txLast = uciToSquares(puzzle.ucis[txStep + 1]);
+  txStep += 2;
+  txBusy = false;
+  tx.status.textContent = "Good. Keep going.";
+  txRender();
+}
+
+function txDone(text) {
+  txBusy = true;
+  tx.hint.disabled = tx.solve.disabled = true;
+  tx.next.disabled = txIndex + 1 >= txList.length;
+  tx.status.textContent = `${text} ${txList[txIndex].sans.join(" ")}`;
+  tx.back.disabled = txPlayed.length === 0;
+  tx.fwd.disabled = txPlayed.length >= txList[txIndex].ucis.length;
+  txRender();
+}
+
+function txLoad(index) {
+  const puzzle = txList[index];
+  txIndex = index;
+  txStep = 0;
+  txFen = puzzle.fen;
+  txLast = null;
+  txPlayed = [];
+  tx.back.disabled = tx.fwd.disabled = true;
+  txBusy = false;
+  txClearSelection();
+  txFlip = sideToMove(txFen) === "black";
+  tx.hint.disabled = tx.solve.disabled = false;
+  tx.next.disabled = true;
+  tx.status.textContent = `Puzzle ${index + 1} of ${txList.length}, rated ${puzzle.rating}. ${txFlip ? "Black" : "White"} to move.`;
+  txRender();
+}
+
+tx.form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!txPath) {
+    tx.status.textContent = "Choose a puzzle file first.";
+    return;
+  }
+  tx.status.textContent = "Searching… The first load converts the file and can take a few minutes.";
+  e.submitter.disabled = true;
+  try {
+    const found = await invoke("load_puzzles", {
+      path: txPath, min: Number(tx.min.value), max: Number(tx.max.value), theme: tx.theme.value, limit: 50,
+    });
+    if (found.length) {
+      txList = found;
+      txLoad(0);
+    } else {
+      tx.status.textContent = "No puzzles match. Widen the rating range.";
+    }
+  } catch (err) {
+    tx.status.textContent = String(err);
+  }
+  e.submitter.disabled = false;
+});
+tx.pick.addEventListener("click", async () => {
+  const path = await invoke("pick_puzzle_file").catch(() => null);
+  if (!path) return;
+  txSetPath(path);
+  try { localStorage.setItem("puzzlePath", path); } catch {}
+  tx.status.textContent = "Press Load puzzles.";
+});
+tx.hint.addEventListener("click", () => {
+  txClearSelection();
+  txClick(uciToSquares(txList[txIndex].ucis[txStep])[0]);
+});
+tx.solve.addEventListener("click", () => txDone("Solution:"));
+tx.next.addEventListener("click", () => txLoad(txIndex + 1));
+tx.back.addEventListener("click", () => txSeek(txPlayed.length - 1));
+tx.fwd.addEventListener("click", () => txSeek(txPlayed.length + 1));
+for (const el of [tx.sf, tx.maia, tx.rating]) el.addEventListener("change", txRender);
+txRender();

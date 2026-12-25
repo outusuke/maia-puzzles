@@ -1,0 +1,83 @@
+/* UX layer: presets, status mood, board overlays, stepper, shortcuts. Uses theme variables so both themes work. */
+:root { --status-h: 36px; }
+
+/* ---- status line: readable, with a clear "whose turn" signal ---- */
+
+/* ---- strength cards ---- */
+
+/* ---- two-step confirmations (resign / abandon game) ---- */
+
+/* ---- before a game: only "New game" makes sense ---- */
+
+/* ---- board overlays (start prompt, game result, review empty state) ---- */
+.boardFrame { position: relative; }
+
+/* ---- review stepper ---- */
+
+/* analysis settings only matter once a game is loaded */
+
+/* ---- settings: shortcuts ---- */
+.aboutFold > summary { margin: 18px 0 8px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); cursor: pointer; }
+.aboutFold > summary:hover { color: var(--text); }
+.aboutFold > p { margin: 10px 0 0; }
+kbd {
+  min-width: 26px; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-bg-2);
+  font: 600 12px/1.4 inherit; text-align: center; color: var(--text);
+}
+
+/* phones: keep the overlay card compact */
+
+/* ================= New game dialog (modal on desktop, bottom sheet on phones) ================= */
+
+/* side picker: big piece cards */
+
+/* ================= side panel as a game panel ================= */
+
+/* ================= Review: results first once a game is analyzed ================= */
+
+/* ================= minimal theme: softer, roomier ================= */
+:root[data-theme="minimal"] body { background: radial-gradient(900px 520px at 78% -8%, rgba(122, 162, 255, .10), transparent 60%), var(--bg); }
+:root[data-theme="minimal"] .panel { border-radius: 18px; padding: 16px; }
+:root[data-theme="minimal"] .panel h2 { text-transform: none; letter-spacing: 0; font-size: 15px; font-weight: 650; color: var(--text); }
+:root[data-theme="minimal"] #board, :root[data-theme="minimal"] #tacticsBoard { border-radius: 10px; overflow: hidden; box-shadow: 0 12px 34px rgba(0, 0, 0, .45); }
+:root[data-theme="minimal"] button.primary { border-radius: 14px; box-shadow: 0 6px 18px rgba(122, 162, 255, .25); }
+.setRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0 6px; font-size: 14px; }
+.setRow small { color: var(--muted); }
+.setRow select { min-height: 34px; padding: 2px 8px; }
+
+:root[data-theme="minimal"] {
+  --bg: #111110; --panel-bg: #1a1917; --panel-bg-2: #252320; --border: #2f2c28;
+  --text: #f1ede4; --muted: #9a9488;
+  --accent: #e8b04a; --accent-hover: #f0bd62; --on-accent: #1a1205;
+  --light-square: #e6dfcc; --dark-square: #7a8f6a;
+}
+:root[data-theme="minimal"] body { background: radial-gradient(1200px 600px at 70% -10%, #2a2417 0, transparent 60%), var(--bg); }
+:root[data-theme="minimal"] button.primary { box-shadow: 0 8px 24px rgba(232, 176, 74, .2); }
+:root[data-theme="minimal"] button.primary:disabled { background: var(--panel-bg-2); color: #6d675c; box-shadow: none; }
+:root[data-theme="minimal"] textarea { background: var(--panel-bg); }
+
+@media (min-width: 760px) {
+  :root[data-theme="minimal"] {
+    --rail-w: 0px; --head-h: 64px; --strip-h: 46px;
+    --cell: clamp(30px, min(
+      calc((var(--vh) - var(--head-h) - var(--stack-h) - 2 * var(--pad)) / 8),
+      calc((100vw - var(--side-w) - var(--gap) - 2 * var(--pad) - 48px) / 8)
+    ), 100px);
+  }
+  :root[data-theme="minimal"] #app { padding-top: var(--head-h); }
+}
+
+/* once a game is open, Load a game stays right under the tabs (folded to one line), so no scrolling to paste */
+
+/* ---- settings dialog: controls moved over from the Play and Review panels ---- */
+.aboutCard .setRow label { flex: 1; }
+.aboutCard input[type="range"] { width: 100%; }
+
+/* self-play is always "thinking", so skip the looping animations */
+
+input[type="checkbox"] { accent-color: var(--accent); }
+
+/* ================= Review: move card first, then graph and mistakes ================= */
+/* the best move stays hidden until practice is done */
+
+/* ================= Review on one screen ================= */

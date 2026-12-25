@@ -1,0 +1,255 @@
+use crate::game::scratch_try_move;
+use chess::{Piece, Square};
+use std::collections::BTreeMap;
+use std::fs::{self, File};
+use std::io::{BufRead, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
+use std::str::FromStr;
+use std::time::{SystemTime, UNIX_EPOCH};
+use tauri_plugin_dialog::DialogExt;
+
+#[derive(serde::Serialize)]
+pub struct Puzzle {
+    id: String,
+    rating: i32,
+    fen: String,
+    ucis: Vec<String>,
+    sans: Vec<String>,
+    fens: Vec<String>,
+}
+
+fn promotion(c: char) -> Option<Piece> {
+    match c {
+        'q' => Some(Piece::Queen),
+        'r' => Some(Piece::Rook),
+        'b' => Some(Piece::Bishop),
+        'n' => Some(Piece::Knight),
+        _ => None,
+    }
+}
+
+fn parse(line: &str) -> Option<Puzzle> {
+    let cols: Vec<&str> = line.split(',').collect();
+    let mut fen = cols.get(1)?.to_string();
+    let (mut ucis, mut sans) = (Vec::new(), Vec::new());
+    let mut fens: Vec<String> = Vec::new();
+    for (i, mv) in cols.get(2)?.split_whitespace().enumerate() {
+        let from = Square::from_str(mv.get(0..2)?).ok()?;
+        let to = Square::from_str(mv.get(2..4)?).ok()?;
+        let promo = mv.chars().nth(4).and_then(promotion);
+        let (next, san, uci) = scratch_try_move(fens.last().unwrap_or(&fen), from, to, promo).ok()?;
+        // Lichess FENs sit one move before the puzzle: the opponent moves first
+        if i == 0 {
+            fen = next;
+            continue;
+        }
+        fens.push(next);
+        sans.push(san);
+        ucis.push(uci);
+    }
+    if ucis.is_empty() {
+        return None;
+    }
+    Some(Puzzle { id: cols[0].to_string(), rating: cols.get(3)?.parse().ok()?, fen, ucis, sans, fens })
+}
+
+fn matches(line: &str, min: i32, max: i32, theme: &str) -> bool {
+    let cols: Vec<&str> = line.split(',').collect();
+    let rated = cols.get(3).and_then(|r| r.parse::<i32>().ok());
+    rated.is_some_and(|r| r >= min && r <= max)
+        && (theme.is_empty() || cols.get(7).is_some_and(|t| t.split_whitespace().any(|x| x == theme)))
+}
+
+const MAGIC: &[u8; 8] = b"PZPACK01";
+const BLOCK_BYTES: usize = 128 * 1024;
+const PER_BLOCK: usize = 10;
+const ENTRY_BYTES: usize = 14;
+
+struct Block {
+    offset: u64,
+    len: u32,
+    bucket: u16,
+}
+
+fn bucket(rating: i32) -> u16 {
+    (rating.max(0) / 100) as u16
+}
+
+fn pack_path(source: &Path) -> PathBuf {
+    let name = source.to_string_lossy();
+    let name = name.strip_suffix(".zst").unwrap_or(&name);
+    PathBuf::from(format!("{}.pack", name.strip_suffix(".csv").unwrap_or(name)))
+}
+
+fn write_block(out: &mut impl Write, offset: &mut u64, index: &mut Vec<Block>, bucket: u16, rows: &mut String) -> std::io::Result<()> {
+    let data = zstd::encode_all(rows.as_bytes(), 9)?;
+    out.write_all(&data)?;
+    index.push(Block { offset: *offset, len: data.len() as u32, bucket });
+    *offset += data.len() as u64;
+    rows.clear();
+    Ok(())
+}
+
+fn build_pack(source: &Path, pack: &Path) -> std::io::Result<()> {
+    let file = File::open(source)?;
+    let reader: Box<dyn Read> = if source.extension().is_some_and(|e| e == "zst") {
+        Box::new(zstd::Decoder::new(file)?)
+    } else {
+        Box::new(file)
+    };
+    // written aside so an interrupted conversion never leaves a half pack behind
+    let tmp = pack.with_extension("pack.tmp");
+    let mut out = BufWriter::new(File::create(&tmp)?);
+    let mut pending: BTreeMap<u16, String> = BTreeMap::new();
+    let mut index = Vec::new();
+    let mut offset = 0;
+    for line in BufReader::new(reader).lines() {
+        let line = line?;
+        let cols: Vec<&str> = line.split(',').collect();
+        let Some(rating) = cols.get(3).and_then(|r| r.parse::<i32>().ok()) else { continue };
+        let key = bucket(rating);
+        let rows = pending.entry(key).or_default();
+        // unused columns stay empty so the column numbers match the CSV
+        let themes = cols.get(7).copied().unwrap_or("");
+        rows.push_str(&format!("{},{},{},{},,,,{}\n", cols[0], cols[1], cols[2], cols[3], themes));
+        if rows.len() >= BLOCK_BYTES {
+            write_block(&mut out, &mut offset, &mut index, key, rows)?;
+        }
+    }
+    for (key, rows) in pending.iter_mut().filter(|(_, rows)| !rows.is_empty()) {
+        write_block(&mut out, &mut offset, &mut index, *key, rows)?;
+    }
+    if index.is_empty() {
+        return Err(std::io::Error::other("no puzzles found in this file"));
+    }
+    for b in &index {
+        out.write_all(&b.offset.to_le_bytes())?;
+        out.write_all(&b.len.to_le_bytes())?;
+        out.write_all(&b.bucket.to_le_bytes())?;
+    }
+    out.write_all(&offset.to_le_bytes())?;
+    out.write_all(MAGIC)?;
+    out.into_inner()?.sync_all()?;
+    fs::rename(tmp, pack)
+}
+
+fn read_index(file: &mut File) -> std::io::Result<Vec<Block>> {
+    let bad = || std::io::Error::other("damaged puzzle pack, delete it and load the download again");
+    let end = file.seek(SeekFrom::End(-16))?;
+    let mut footer = [0u8; 16];
+    file.read_exact(&mut footer)?;
+    let start = u64::from_le_bytes(footer[..8].try_into().unwrap());
+    if &footer[8..] != MAGIC || start > end {
+        return Err(bad());
+    }
+    let mut raw = vec![0; (end - start) as usize];
+    file.seek(SeekFrom::Start(start))?;
+    file.read_exact(&mut raw)?;
+    Ok(raw
+        .chunks_exact(ENTRY_BYTES)
+        .map(|e| Block {
+            offset: u64::from_le_bytes(e[..8].try_into().unwrap()),
+            len: u32::from_le_bytes(e[8..12].try_into().unwrap()),
+            bucket: u16::from_le_bytes(e[12..].try_into().unwrap()),
+        })
+        .collect())
+}
+
+fn shuffle<T>(items: &mut [T], seed: &mut u64) {
+    for i in (1..items.len()).rev() {
+        *seed ^= *seed << 13;
+        *seed ^= *seed >> 7;
+        *seed ^= *seed << 17;
+        items.swap(i, (*seed % (i as u64 + 1)) as usize);
+    }
+}
+
+fn pick(pack: &Path, min: i32, max: i32, theme: &str, limit: usize) -> std::io::Result<Vec<String>> {
+    let mut file = File::open(pack)?;
+    let mut blocks = read_index(&mut file)?;
+    blocks.retain(|b| b.bucket >= bucket(min) && b.bucket <= bucket(max));
+    let mut seed = SystemTime::now().duration_since(UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64) | 1;
+    shuffle(&mut blocks, &mut seed);
+    let (mut picked, mut spare) = (Vec::new(), Vec::new());
+    for block in blocks {
+        if picked.len() >= limit {
+            break;
+        }
+        let mut data = vec![0; block.len as usize];
+        file.seek(SeekFrom::Start(block.offset))?;
+        file.read_exact(&mut data)?;
+        let text = String::from_utf8_lossy(&zstd::decode_all(data.as_slice())?).into_owned();
+        let mut found: Vec<String> = text.lines().filter(|l| matches(l, min, max, theme)).map(String::from).collect();
+        shuffle(&mut found, &mut seed);
+        // a few per block for variety; the rest only if rare filters run short
+        let rest = found.split_off(found.len().min(PER_BLOCK));
+        picked.append(&mut found);
+        spare.extend(rest.into_iter().take(limit.saturating_sub(spare.len())));
+    }
+    picked.append(&mut spare);
+    picked.truncate(limit);
+    Ok(picked)
+}
+
+fn open_pack(path: &str) -> Result<PathBuf, String> {
+    let source = Path::new(path);
+    if source.extension().is_some_and(|e| e == "pack") {
+        return Ok(source.to_path_buf());
+    }
+    let pack = pack_path(source);
+    let modified = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).ok();
+    // a newer download replaces the old pack; a deleted one keeps using it
+    if !pack.exists() || modified(source) > modified(&pack) {
+        build_pack(source, &pack).map_err(|e| format!("Can't convert the puzzle file: {e}"))?;
+    }
+    Ok(pack)
+}
+
+#[tauri::command(async)]
+pub fn pick_puzzle_file(app: tauri::AppHandle) -> Option<String> {
+    let file = app.dialog().file().add_filter("Lichess puzzles", &["zst", "csv", "pack"]).blocking_pick_file()?;
+    Some(file.into_path().ok()?.to_string_lossy().into_owned())
+}
+
+#[tauri::command(async)]
+pub fn load_puzzles(path: String, min: i32, max: i32, theme: String, limit: usize) -> Result<Vec<Puzzle>, String> {
+    let pack = open_pack(path.trim())?;
+    let rows = pick(&pack, min, max, &theme, limit).map_err(|e| format!("Can't read the puzzle pack: {e}"))?;
+    Ok(rows.iter().filter_map(|l| parse(l)).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ROW: &str = "00008,r6k/pp2r2p/4Rp1Q/3p4/8/1N1P2R1/PqP2bPP/7K b - - 0 24,f2g3 e6e7 b2b1 b3c1 b1c1 h6c1,1853,76,95,8000,crushing long,https://lichess.org/787zsVup/black#48,";
+
+    #[test]
+    fn skips_the_opponent_move() {
+        let p = parse(ROW).unwrap();
+        assert_eq!(p.ucis[0], "e6e7");
+        assert_eq!(p.ucis.len(), 5);
+        assert_eq!(p.fens.len(), 5);
+    }
+
+    #[test]
+    fn filters_by_rating_and_theme() {
+        assert!(matches(ROW, 1800, 1900, "long"));
+        assert!(!matches(ROW, 1900, 2000, ""));
+        assert!(!matches(ROW, 1800, 1900, "lon"));
+    }
+
+    #[test]
+    fn converts_zst_and_loads_from_the_pack() {
+        let dir = std::env::temp_dir().join(format!("puzzlepack-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let source = dir.join("db.csv.zst");
+        let csv = format!("PuzzleId,FEN,Moves,Rating\n{}", format!("{ROW}\n").repeat(3000));
+        fs::write(&source, zstd::encode_all(csv.as_bytes(), 3).unwrap()).unwrap();
+        let path = source.to_string_lossy().into_owned();
+        assert_eq!(load_puzzles(path.clone(), 1800, 1900, "long".into(), 50).unwrap().len(), 50);
+        fs::remove_file(&source).unwrap();
+        assert!(load_puzzles(path, 100, 200, String::new(), 50).unwrap().is_empty());
+        fs::remove_dir_all(dir).unwrap();
+    }
+}
