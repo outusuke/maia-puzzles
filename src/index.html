@@ -28,12 +28,20 @@
         <form class="panel" id="tacticsForm">
           <h2>Puzzles</h2>
           <div class="inlineRow"><label for="tacticsPick">Puzzle file</label><button type="button" class="small" id="tacticsPick">Choose file</button></div>
-          <div class="inlineRow"><label for="tacticsMin">Difficulty</label>
+          <div class="inlineRow"><label for="tacticsLevel">Difficulty</label>
+            <select id="tacticsLevel">
+              <option value="-300">Easier</option>
+              <option value="0" selected>Near my rating</option>
+              <option value="300">Harder</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+          <div class="inlineRow" id="tacticsCustom">
             <input type="number" id="tacticsMin" value="800" step="100" aria-label="minimum rating">
             <span>to</span>
             <input type="number" id="tacticsMax" value="1600" step="100" aria-label="maximum rating">
           </div>
-          <p class="hint">Puzzle ratings to load. This doesn't follow your rating.</p>
+          <p class="hint" id="tacticsRange"></p>
           <div class="inlineRow"><label for="tacticsTheme">Theme</label>
             <select id="tacticsTheme">
               <option value="">Any</option>

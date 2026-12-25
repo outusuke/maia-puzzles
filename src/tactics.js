@@ -1,6 +1,6 @@
 const tx = Object.fromEntries(
   ["Board", "Promo", "Form", "Pick", "Min", "Max", "Theme", "Status", "Hint", "Solve", "Next",
-    "Back", "Fwd", "Redo", "Auto", "Sf", "SfOut", "Maia", "MaiaOut", "Rating"]
+    "Back", "Fwd", "Redo", "Auto", "Sf", "SfOut", "Maia", "MaiaOut", "Rating", "Level", "Custom", "Range"]
     .map((n) => [n.toLowerCase(), document.getElementById("tactics" + n)]));
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 let txList = [], txIndex = 0, txStep = 0, txFen = START_FEN, txLast = null;
@@ -123,7 +123,27 @@ function txShowGraph() {
 }
 txShowGraph();
 
+// 300 point steps, as in Lichess's difficulty setting
+function txBounds() {
+  if (tx.level.value === "custom") return [Number(tx.min.value), Number(tx.max.value)];
+  const middle = Math.round(txScore.r) + Number(tx.level.value);
+  return [middle - 150, middle + 150];
+}
+
+function txShowRange() {
+  const custom = tx.level.value === "custom";
+  tx.custom.style.display = custom ? "" : "none";
+  tx.range.textContent = custom ? "" : `Loads puzzles rated ${txBounds().join(" to ")}.`;
+}
+
+try { tx.level.value = localStorage.getItem("puzzleLevel") ?? "0"; } catch {}
+tx.level.addEventListener("change", () => {
+  try { localStorage.setItem("puzzleLevel", tx.level.value); } catch {}
+  txShowRange();
+});
+
 function txShowScore(change) {
+  txShowRange();
   const sign = change > 0 ? "+" : "";
   document.getElementById("tacticsScore").textContent =
     `Your rating: ${Math.round(txScore.r)}` +
@@ -398,9 +418,10 @@ tx.form.addEventListener("submit", async (e) => {
   }
   tx.status.textContent = "Searching… The first load converts the file and can take a few minutes.";
   e.submitter.disabled = true;
+  const [min, max] = txBounds();
   try {
     const found = await invoke("load_puzzles", {
-      path: txPath, min: Number(tx.min.value), max: Number(tx.max.value), theme: tx.theme.value, limit: 50, filters: packFilters(),
+      path: txPath, min, max, theme: tx.theme.value, limit: 50, filters: packFilters(),
     });
     if (found.length) {
       txRedo = false;
