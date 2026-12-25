@@ -2,6 +2,8 @@
 
 Offline chess puzzle trainer built with Tauri and Rust. Solve [Lichess puzzles](https://database.lichess.org/#puzzles), then check them with Stockfish or see what a [Maia-3](https://github.com/CSSLab/maia3) player at your rating would do.
 
+![Solving a puzzle](docs/screenshot.png)
+
 - Filter by rating and theme
 - Multi-move puzzles with hints and solutions
 - Reads the compressed `.csv.zst` download and packs it for fast loading
