@@ -38,7 +38,7 @@ async function txModelId() {
 
 let txScore = { r: 1500, rd: 500, vol: 0.09, seen: [] };
 try { txScore = JSON.parse(localStorage.getItem("puzzleScore")) || txScore; } catch {}
-let txAided = false, txRedo = false, txResolved = false;
+let txRedo = false, txResolved = false;
 txScore.missed ||= [];
 txScore.history ||= [];
 txScore.perf ||= {};
@@ -132,26 +132,24 @@ function txShowScore(change) {
 }
 txShowScore();
 
-// retries after a miss or hint never re-rate
+// only the first try is rated
 function txRate(won) {
   if (txResolved) return;
   txResolved = true;
   const puzzle = txList[txIndex], { id, rating } = puzzle;
-  if (txRedo) return txSchedule(puzzle, won && !txAided);
+  if (txRedo) return txSchedule(puzzle, won);
   if (txScore.seen.includes(id)) return;
   const before = Math.round(txScore.r);
-  if (!txAided) {
-    if (!txScore.history.length) txScore.history.push(before);
-    Object.assign(txScore, glicko(txScore, rating, won ? 1 : 0));
-    txScore.history = txScore.history.concat(Math.round(txScore.r)).slice(-500);
-    txCountThemes(puzzle.themes, won, rating);
-  }
+  if (!txScore.history.length) txScore.history.push(before);
+  Object.assign(txScore, glicko(txScore, rating, won ? 1 : 0));
+  txScore.history = txScore.history.concat(Math.round(txScore.r)).slice(-500);
+  txCountThemes(puzzle.themes, won, rating);
   txScore.seen = txScore.seen.concat(id).slice(-5000);
   if (won) txSaveScore();
   else txSchedule(puzzle, false);
   txShowGraph();
   txShowWeak();
-  txShowScore(txAided ? undefined : Math.round(txScore.r) - before);
+  txShowScore(Math.round(txScore.r) - before);
 }
 
 function txSetPath(path) {
@@ -163,7 +161,6 @@ function txSetPath(path) {
 try { txSetPath(localStorage.getItem("puzzlePath") || ""); } catch {}
 
 function txRender() {
-  if (!txBusy && (tx.sf.checked || tx.maia.checked)) txAided = true;
   const key = [txFen, tx.sf.checked, tx.maia.checked, tx.rating.value].join("|");
   if (key !== txShown) txAnalyse(key);
   renderChessBoard(tx.board, txFen, {
@@ -329,7 +326,18 @@ async function txMaiaNote(puzzle) {
   }
 }
 
+function txLockEngines(locked) {
+  for (const box of [tx.sf, tx.maia]) {
+    box.disabled = locked;
+    if (locked) box.checked = false;
+  }
+  if (!locked) return;
+  txArrows = { sf: [], maia: [] };
+  tx.sfout.textContent = tx.maiaout.textContent = "";
+}
+
 function txDone(text) {
+  txLockEngines(false);
   txMaiaNote(txList[txIndex]);
   txBusy = true;
   tx.hint.disabled = tx.solve.disabled = true;
@@ -354,7 +362,8 @@ function txLoad(index) {
   const puzzle = txList[index];
   txIndex = index;
   txStep = 0;
-  txAided = txResolved = false;
+  txResolved = false;
+  txLockEngines(true);
   txShowScore();
   txFen = puzzle.fen;
   txLast = null;
