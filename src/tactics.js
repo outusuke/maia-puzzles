@@ -391,7 +391,7 @@ tx.form.addEventListener("submit", async (e) => {
   e.submitter.disabled = true;
   try {
     const found = await invoke("load_puzzles", {
-      path: txPath, min: Number(tx.min.value), max: Number(tx.max.value), theme: tx.theme.value, limit: 50,
+      path: txPath, min: Number(tx.min.value), max: Number(tx.max.value), theme: tx.theme.value, limit: 50, filters: packFilters(),
     });
     if (found.length) {
       txRedo = false;

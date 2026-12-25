@@ -186,6 +186,33 @@
         </select>
       </div>
 
+      <h3>Puzzle pack</h3>
+      <div class="setRow"><label for="packPopularity">Minimum popularity</label>
+        <select id="packPopularity">
+          <option value="-100">Any</option>
+          <option value="80">80</option>
+          <option value="90" selected>90</option>
+          <option value="95">95</option>
+        </select>
+      </div>
+      <div class="setRow"><label for="packPlays">Minimum times played</label>
+        <select id="packPlays">
+          <option value="0">Any</option>
+          <option value="100">100</option>
+          <option value="1000" selected>1,000</option>
+          <option value="5000">5,000</option>
+        </select>
+      </div>
+      <div class="setRow"><label for="packPerBand">Puzzles per 100 rating points</label>
+        <select id="packPerBand">
+          <option value="1000">1,000</option>
+          <option value="5000" selected>5,000</option>
+          <option value="20000">20,000</option>
+          <option value="0">All</option>
+        </select>
+      </div>
+      <p class="hint">Fewer puzzles make a smaller pack. A change rebuilds it on the next load, using your download.</p>
+
       <h3>Board</h3>
       <label class="checkRow"><input type="checkbox" id="pref-destinations" checked /> Show piece destinations</label>
       <h3>Theme</h3>

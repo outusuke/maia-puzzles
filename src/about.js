@@ -12,6 +12,26 @@ destinationsPref.addEventListener("change", () => {
   try { localStorage.setItem(DESTINATIONS_KEY, destinationsPref.checked ? "1" : "0"); } catch {}
 });
 
+const PACK_KEY = "puzzleFilters";
+const packSelects = {
+  popularity: document.getElementById("packPopularity"),
+  plays: document.getElementById("packPlays"),
+  per_band: document.getElementById("packPerBand"),
+};
+const packFilters = () => Object.fromEntries(
+  Object.entries(packSelects).map(([name, el]) => [name, Number(el.value)]));
+try {
+  const saved = JSON.parse(localStorage.getItem(PACK_KEY));
+  for (const [name, el] of Object.entries(packSelects)) {
+    if (saved?.[name] !== undefined) el.value = saved[name];
+  }
+} catch {}
+for (const el of Object.values(packSelects)) {
+  el.addEventListener("change", () => {
+    try { localStorage.setItem(PACK_KEY, JSON.stringify(packFilters())); } catch {}
+  });
+}
+
 const themeSelect = document.getElementById("theme-select");
 
 function showTheme() {
