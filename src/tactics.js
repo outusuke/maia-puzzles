@@ -99,8 +99,49 @@ function txShowWeak() {
     .replaceChildren(...(weak.length ? ["Weakest themes: "] : []), ...weak.map(txThemeButton));
 }
 
-const dash = Object.fromEntries(["played", "solved", "performance", "weak", "strong"]
+const dash = Object.fromEntries(["played", "solved", "performance", "readout", "chart", "weak", "strong"]
   .map((n) => [n, document.getElementById("dash-" + n)]));
+
+function txDrawRating() {
+  const points = txScore.history, last = points.length - 1;
+  if (last < 1) {
+    dash.readout.textContent = "Solve a puzzle to start your rating graph.";
+    return dash.chart.replaceChildren();
+  }
+  const width = dash.chart.clientWidth, height = 200, left = 40, edge = 8;
+  const low = Math.floor(Math.min(...points) / 100) * 100;
+  const high = Math.max(low + 100, Math.ceil(Math.max(...points) / 100) * 100);
+  const x = (i) => left + i / last * (width - left - edge);
+  const y = (rating) => height - edge - (rating - low) / (high - low) * (height - 2 * edge);
+  const step = Math.ceil((high - low) / 400) * 100;
+  let grid = "";
+  for (let rating = low; rating <= high; rating += step) {
+    grid += `<line x1="${left}" x2="${width - edge}" y1="${y(rating)}" y2="${y(rating)}" stroke="var(--border)" />` +
+      `<text x="0" y="${y(rating) + 4}" fill="var(--muted)" font-size="11">${rating}</text>`;
+  }
+  dash.chart.innerHTML = `<svg width="${width}" height="${height}" role="img" style="display:block;touch-action:pan-y">${grid}` +
+    `<polyline points="${points.map((r, i) => `${x(i)},${y(r)}`).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" />` +
+    `<circle r="4" fill="var(--accent)" stroke="var(--panel-bg)" stroke-width="2" /></svg>`;
+  const svg = dash.chart.firstChild, dot = svg.querySelector("circle");
+  svg.setAttribute("aria-label", `rating history, from ${points[0]} to ${points[last]}`);
+  const mark = (i) => {
+    dot.setAttribute("cx", x(i));
+    dot.setAttribute("cy", y(points[i]));
+    dash.readout.textContent = i === last
+      ? `${points[i]} now, over your last ${last} rated puzzles`
+      : `${points[i]}, ${last - i} puzzles ago`;
+  };
+  svg.addEventListener("pointermove", (e) => {
+    const at = (e.clientX - svg.getBoundingClientRect().left - left) / (width - left - edge);
+    mark(Math.round(Math.min(1, Math.max(0, at)) * last));
+  });
+  svg.addEventListener("pointerleave", () => mark(last));
+  mark(last);
+}
+
+window.addEventListener("resize", () => {
+  if (document.body.dataset.tab === "dashboard") txDrawRating();
+});
 
 function txShowDashboard() {
   const { total: [solved, tries], overall, weak, strong } = txThemeSummary();
@@ -110,10 +151,10 @@ function txShowDashboard() {
   for (const [box, themes] of [[dash.weak, weak], [dash.strong, strong]]) {
     box.replaceChildren(...(themes.length ? themes.map(txThemeButton) : ["None yet."]));
   }
+  txDrawRating();
 }
 
 function txShowTab(name) {
-  if (name === "dashboard") txShowDashboard();
   document.body.dataset.tab = name;
   for (const panel of document.querySelectorAll(".tabPanel")) {
     panel.classList.toggle("active", panel.id === name + "Tab");
@@ -121,6 +162,8 @@ function txShowTab(name) {
   for (const button of document.querySelectorAll(".tabs button")) {
     button.toggleAttribute("aria-current", button.dataset.tab === name);
   }
+  // drawn once visible, so the graph can measure its width
+  if (name === "dashboard") txShowDashboard();
 }
 
 document.querySelector(".tabs").addEventListener("click", (e) => {

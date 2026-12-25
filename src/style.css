@@ -67,7 +67,7 @@ main { height: 100%; overflow: hidden; }
 .tabs { position: fixed; inset: 0 auto 0 0; width: var(--rail-w); z-index: 10; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 4px; }
 .tabs button { min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; }
 .tabs button[aria-current] { background: var(--panel-bg-2); color: var(--accent); font-weight: 700; }
-#dashboardTab.active { display: flex; flex-direction: column; justify-content: flex-start; gap: 10px; width: min(640px, 100%); margin: 0 auto; padding: var(--pad) 12px; overflow-y: auto; }
+#dashboardTab.active { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 10px; width: min(640px, 100%); margin: 0 auto; padding: max(var(--pad), 12px) 12px; overflow-y: auto; }
 #dashboardTab > * { flex: none; }
 .dashStats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .dashStats .panel { text-align: center; color: var(--muted); font-size: 12px; }
