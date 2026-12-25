@@ -1,6 +1,6 @@
 const tx = Object.fromEntries(
   ["Board", "Promo", "Form", "Pick", "Min", "Max", "Theme", "Status", "Hint", "Solve", "Next",
-    "Back", "Fwd", "Sf", "SfOut", "Maia", "MaiaOut", "Rating"]
+    "Back", "Fwd", "Redo", "Auto", "Sf", "SfOut", "Maia", "MaiaOut", "Rating"]
     .map((n) => [n.toLowerCase(), document.getElementById("tactics" + n)]));
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 let txList = [], txIndex = 0, txStep = 0, txFen = START_FEN, txLast = null;
@@ -38,7 +38,30 @@ async function txModelId() {
 
 let txScore = { r: 1500, rd: 500, vol: 0.09, seen: [] };
 try { txScore = JSON.parse(localStorage.getItem("puzzleScore")) || txScore; } catch {}
-let txAided = false;
+let txAided = false, txRedo = false, txResolved = false;
+txScore.missed ||= [];
+const REDO_DELAY = 24 * 60 * 60 * 1000;
+
+function txDue() {
+  return txScore.missed.filter((m) => m.due <= Date.now());
+}
+
+function txShowRedo() {
+  const due = txDue().length;
+  tx.redo.textContent = `Redo missed (${due})`;
+  tx.redo.disabled = due === 0;
+}
+
+function txSaveScore() {
+  try { localStorage.setItem("puzzleScore", JSON.stringify(txScore)); } catch {}
+  txShowRedo();
+}
+
+function txSchedule(puzzle, solved) {
+  txScore.missed = txScore.missed.filter((m) => m.puzzle.id !== puzzle.id);
+  if (!solved) txScore.missed = txScore.missed.concat({ puzzle, due: Date.now() + REDO_DELAY }).slice(-500);
+  txSaveScore();
+}
 
 function txShowScore(change) {
   const sign = change > 0 ? "+" : "";
@@ -50,12 +73,16 @@ txShowScore();
 
 // retries after a miss or hint never re-rate
 function txRate(won) {
-  const { id, rating } = txList[txIndex];
+  if (txResolved) return;
+  txResolved = true;
+  const puzzle = txList[txIndex], { id, rating } = puzzle;
+  if (txRedo) return txSchedule(puzzle, won && !txAided);
   if (txScore.seen.includes(id)) return;
   const before = Math.round(txScore.r);
   if (!txAided) Object.assign(txScore, glicko(txScore, rating, won ? 1 : 0));
   txScore.seen = txScore.seen.concat(id).slice(-5000);
-  try { localStorage.setItem("puzzleScore", JSON.stringify(txScore)); } catch {}
+  if (won) txSaveScore();
+  else txSchedule(puzzle, false);
   txShowScore(txAided ? undefined : Math.round(txScore.r) - before);
 }
 
@@ -190,7 +217,8 @@ async function txAttempt(from, to) {
   txLast = uciToSquares(move.uci);
   if (mate || txStep + 1 >= puzzle.ucis.length) {
     txRate(true);
-    return txDone("Solved!");
+    txDone("Solved!");
+    return txAutoNext();
   }
   txBusy = true;
   txRender();
@@ -215,11 +243,20 @@ function txDone(text) {
   txRender();
 }
 
+function txAutoNext() {
+  const list = txList, index = txIndex, played = txPlayed.length;
+  if (!tx.auto.checked || index + 1 >= list.length) return;
+  setTimeout(() => {
+    // stay put if the player moved on or is reviewing the moves
+    if (txList === list && txIndex === index && txPlayed.length === played) txLoad(index + 1);
+  }, 1200);
+}
+
 function txLoad(index) {
   const puzzle = txList[index];
   txIndex = index;
   txStep = 0;
-  txAided = false;
+  txAided = txResolved = false;
   txShowScore();
   txFen = puzzle.fen;
   txLast = null;
@@ -247,6 +284,7 @@ tx.form.addEventListener("submit", async (e) => {
       path: txPath, min: Number(tx.min.value), max: Number(tx.max.value), theme: tx.theme.value, limit: 50,
     });
     if (found.length) {
+      txRedo = false;
       txList = found;
       txLoad(0);
     } else {
@@ -273,6 +311,18 @@ tx.solve.addEventListener("click", () => {
   txRate(false);
   txDone("Solution:");
 });
+tx.redo.addEventListener("click", () => {
+  const due = txDue();
+  if (!due.length) return txShowRedo();
+  txRedo = true;
+  txList = due.map((m) => m.puzzle);
+  txLoad(0);
+});
+try { tx.auto.checked = localStorage.getItem("puzzleAuto") !== "off"; } catch {}
+tx.auto.addEventListener("change", () => {
+  try { localStorage.setItem("puzzleAuto", tx.auto.checked ? "on" : "off"); } catch {}
+});
+txShowRedo();
 tx.next.addEventListener("click", () => txLoad(txIndex + 1));
 tx.back.addEventListener("click", () => txSeek(txPlayed.length - 1));
 tx.fwd.addEventListener("click", () => txSeek(txPlayed.length + 1));
