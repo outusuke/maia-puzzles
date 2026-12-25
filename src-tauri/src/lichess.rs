@@ -229,6 +229,24 @@ pub fn pick_puzzle_file(app: tauri::AppHandle) -> Option<String> {
     import(&app, picked).map_err(|e| log::error!("[puzzles] import failed: {e}")).ok()
 }
 
+// a pack opens with a zstd frame too, so only its footer tells it apart
+#[cfg(any(target_os = "android", test))]
+fn import_name(file: &Path) -> std::io::Result<&'static str> {
+    let mut file = File::open(file)?;
+    let mut head = [0u8; 4];
+    file.read_exact(&mut head)?;
+    let mut tail = [0u8; 8];
+    file.seek(SeekFrom::End(-8))?;
+    file.read_exact(&mut tail)?;
+    Ok(if &tail == MAGIC {
+        "puzzles.pack"
+    } else if head == [0x28, 0xb5, 0x2f, 0xfd] {
+        "puzzles.csv.zst"
+    } else {
+        "puzzles.csv"
+    })
+}
+
 #[cfg(target_os = "android")]
 fn import(app: &tauri::AppHandle, picked: tauri_plugin_dialog::FilePath) -> std::io::Result<String> {
     use tauri::Manager;
@@ -237,21 +255,12 @@ fn import(app: &tauri::AppHandle, picked: tauri_plugin_dialog::FilePath) -> std:
     let mut options = OpenOptions::new();
     options.read(true);
     let mut source = app.fs().open(picked, options)?;
-    let mut start = [0u8; 8];
-    source.read_exact(&mut start)?;
-    let name = if &start == MAGIC {
-        "puzzles.pack"
-    } else if start.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]) {
-        "puzzles.csv.zst"
-    } else {
-        "puzzles.csv"
-    };
     let dir = app.path().app_data_dir().map_err(std::io::Error::other)?;
     fs::create_dir_all(&dir)?;
     let part = dir.join("puzzles.part");
     let mut out = File::create(&part)?;
-    out.write_all(&start)?;
     std::io::copy(&mut source, &mut out)?;
+    let name = import_name(&part)?;
     for old in ["puzzles.pack", "puzzles.csv.zst", "puzzles.csv"] {
         let _ = fs::remove_file(dir.join(old));
     }
@@ -309,6 +318,8 @@ mod tests {
         assert_eq!(load_from(&data, &path, 1800, 1900, "long", 50).unwrap().len(), 50);
         assert!(data.join("db.pack").exists());
         assert!(!dir.join("db.pack").exists());
+        assert_eq!(import_name(&source).unwrap(), "puzzles.csv.zst");
+        assert_eq!(import_name(&data.join("db.pack")).unwrap(), "puzzles.pack");
         fs::remove_file(&source).unwrap();
         assert!(load_from(&data, &path, 100, 200, "", 50).unwrap().is_empty());
         fs::remove_dir_all(dir).unwrap();
