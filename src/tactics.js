@@ -40,6 +40,7 @@ let txScore = { r: 1500, rd: 500, vol: 0.09, seen: [] };
 try { txScore = JSON.parse(localStorage.getItem("puzzleScore")) || txScore; } catch {}
 let txAided = false, txRedo = false, txResolved = false;
 txScore.missed ||= [];
+txScore.history ||= [];
 const REDO_DELAY = 24 * 60 * 60 * 1000;
 
 function txDue() {
@@ -63,6 +64,19 @@ function txSchedule(puzzle, solved) {
   txSaveScore();
 }
 
+function txShowGraph() {
+  const points = txScore.history.slice(-100);
+  const graph = document.getElementById("tacticsGraph");
+  graph.style.display = points.length < 2 ? "none" : "";
+  if (points.length < 2) return;
+  const low = Math.min(...points), span = Math.max(100, Math.max(...points) - low);
+  graph.querySelector("polyline").setAttribute("points", points
+    .map((r, i) => `${(i / (points.length - 1) * 100).toFixed(2)},${(29 - (r - low) / span * 28).toFixed(2)}`)
+    .join(" "));
+  graph.setAttribute("aria-label", `rating history, ${points[0]} to ${points.at(-1)}`);
+}
+txShowGraph();
+
 function txShowScore(change) {
   const sign = change > 0 ? "+" : "";
   document.getElementById("tacticsScore").textContent =
@@ -79,10 +93,15 @@ function txRate(won) {
   if (txRedo) return txSchedule(puzzle, won && !txAided);
   if (txScore.seen.includes(id)) return;
   const before = Math.round(txScore.r);
-  if (!txAided) Object.assign(txScore, glicko(txScore, rating, won ? 1 : 0));
+  if (!txAided) {
+    if (!txScore.history.length) txScore.history.push(before);
+    Object.assign(txScore, glicko(txScore, rating, won ? 1 : 0));
+    txScore.history = txScore.history.concat(Math.round(txScore.r)).slice(-500);
+  }
   txScore.seen = txScore.seen.concat(id).slice(-5000);
   if (won) txSaveScore();
   else txSchedule(puzzle, false);
+  txShowGraph();
   txShowScore(txAided ? undefined : Math.round(txScore.r) - before);
 }
 
