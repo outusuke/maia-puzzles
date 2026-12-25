@@ -180,12 +180,18 @@ function txRender() {
   });
 }
 
+// misses saved by older builds have no setup move
+function txHistory(puzzle, ucis) {
+  if (!puzzle) return [START_FEN, ucis];
+  return puzzle.setup ? [puzzle.start, [puzzle.setup, ...ucis]] : [puzzle.fen, ucis];
+}
+
 function txAnalyse(key) {
   txShown = key;
   txArrows = { sf: [], maia: [] };
   tx.sfout.textContent = tx.sf.checked ? "Thinking…" : "";
   tx.maiaout.textContent = tx.maia.checked ? "Thinking…" : "";
-  const fen = txFen, ucis = txPlayed.slice(), startFen = txList[txIndex]?.fen || START_FEN;
+  const fen = txFen, [startFen, ucis] = txHistory(txList[txIndex], txPlayed.slice());
   const stale = () => key !== txShown;
   if (tx.sf.checked) txStockfish(fen, stale);
   if (tx.maia.checked) txMaia(startFen, ucis, stale);
@@ -302,8 +308,9 @@ async function txMaiaNote(puzzle) {
   const rating = Number(tx.rating.value), [first] = puzzle.ucis;
   try {
     await invoke("start_insights_engine", { command: await txModelId() });
+    const [startFen, ucis] = txHistory(puzzle, []);
     const data = await invoke("human_moves", {
-      startFen: puzzle.fen, ucis: [], played: first, ratings: [rating], rating,
+      startFen, ucis, played: first, ratings: [rating], rating,
     });
     const move = data.moves.find((m) => m.uci === first);
     // a newer puzzle may have finished while Maia was thinking

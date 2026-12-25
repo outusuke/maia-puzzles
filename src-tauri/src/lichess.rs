@@ -17,6 +17,8 @@ pub struct Puzzle {
     sans: Vec<String>,
     fens: Vec<String>,
     themes: Vec<String>,
+    start: String,
+    setup: String,
 }
 
 fn promotion(c: char) -> Option<Piece> {
@@ -31,7 +33,9 @@ fn promotion(c: char) -> Option<Piece> {
 
 fn parse(line: &str) -> Option<Puzzle> {
     let cols: Vec<&str> = line.split(',').collect();
-    let mut fen = cols.get(1)?.to_string();
+    let start = cols.get(1)?.to_string();
+    let mut fen = start.clone();
+    let mut setup = String::new();
     let (mut ucis, mut sans) = (Vec::new(), Vec::new());
     let mut fens: Vec<String> = Vec::new();
     for (i, mv) in cols.get(2)?.split_whitespace().enumerate() {
@@ -42,6 +46,7 @@ fn parse(line: &str) -> Option<Puzzle> {
         // Lichess FENs sit one move before the puzzle: the opponent moves first
         if i == 0 {
             fen = next;
+            setup = uci;
             continue;
         }
         fens.push(next);
@@ -52,7 +57,7 @@ fn parse(line: &str) -> Option<Puzzle> {
         return None;
     }
     let themes = cols.get(7).map_or_else(Vec::new, |t| t.split_whitespace().map(String::from).collect());
-    Some(Puzzle { themes, id: cols[0].to_string(), rating: cols.get(3)?.parse().ok()?, fen, ucis, sans, fens })
+    Some(Puzzle { start, setup, themes, id: cols[0].to_string(), rating: cols.get(3)?.parse().ok()?, fen, ucis, sans, fens })
 }
 
 fn matches(line: &str, min: i32, max: i32, theme: &str) -> bool {
@@ -270,6 +275,8 @@ mod tests {
     fn skips_the_opponent_move() {
         let p = parse(ROW).unwrap();
         assert_eq!(p.ucis[0], "e6e7");
+        assert_eq!(p.setup, "f2g3");
+        assert!(p.start.ends_with("b - - 0 24"));
         assert_eq!(p.ucis.len(), 5);
         assert_eq!(p.fens.len(), 5);
         assert_eq!(p.themes, ["crushing", "long"]);
