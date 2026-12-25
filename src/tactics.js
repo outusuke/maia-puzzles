@@ -78,9 +78,14 @@ function txThemeButton([name, stats]) {
   return button;
 }
 
+// pulled toward zero so a handful of tries can't top the list
+function txGap(stats, overall) {
+  return (txPerformance(stats) - overall) * stats[1] / (stats[1] + 10);
+}
+
 // bars grow from the middle, which is your overall performance
 function txThemeRow([name, stats], overall, widest) {
-  const label = txThemeLabel(name), gap = txPerformance(stats) - overall;
+  const label = txThemeLabel(name), gap = txGap(stats, overall), weak = txPerformance(stats) < overall;
   const row = document.createElement("button");
   row.type = "button";
   row.className = "themeRow";
@@ -89,10 +94,10 @@ function txThemeRow([name, stats], overall, widest) {
   text.textContent = label;
   track.className = "themeTrack";
   const bar = document.createElement("i");
-  bar.className = gap < 0 ? "weak" : "strong";
+  bar.className = weak ? "weak" : "strong";
   bar.style.width = `${Math.abs(gap) / widest * 50}%`;
   track.append(bar);
-  value.textContent = `${gap > 0 ? "+" : "−"}${Math.abs(gap)} (${stats[0]}/${stats[1]})`;
+  value.textContent = `${weak ? "−" : "+"}${Math.round(Math.abs(gap))} (${stats[0]}/${stats[1]})`;
   row.append(text, track, value);
   row.addEventListener("click", () => {
     txShowTab("puzzles");
@@ -109,7 +114,7 @@ function txThemeSummary() {
   const overall = txPerformance(total);
   const ranked = Object.entries(txScore.perf)
     .filter(([, [, tries]]) => tries >= MIN_TRIES)
-    .sort(([, a], [, b]) => txPerformance(a) - txPerformance(b));
+    .sort(([, a], [, b]) => txGap(a, overall) - txGap(b, overall));
   const weak = ranked.filter(([, stats]) => stats[1] - stats[0] >= 3 && txPerformance(stats) < overall);
   const strong = ranked.filter(([, stats]) => stats[0] >= 3 && txPerformance(stats) > overall).reverse();
   return { total, overall, weak, strong };
@@ -171,7 +176,7 @@ function txShowDashboard() {
   dash.solved.textContent = tries ? `${Math.round(solved / tries * 100)}%` : "–";
   dash.performance.textContent = tries ? overall : "–";
   const themes = weak.concat(strong.slice().reverse());
-  const widest = Math.max(...themes.map(([, stats]) => Math.abs(txPerformance(stats) - overall)));
+  const widest = Math.max(...themes.map(([, stats]) => Math.abs(txGap(stats, overall))));
   dash.themes.replaceChildren(...(themes.length
     ? themes.map((theme) => txThemeRow(theme, overall, widest))
     : ["None yet."]));
