@@ -198,15 +198,17 @@ fn pick(pack: &Path, min: i32, max: i32, theme: &str, limit: usize) -> std::io::
     Ok(picked)
 }
 
-fn open_pack(path: &str) -> Result<PathBuf, String> {
+fn open_pack(data_dir: &Path, path: &str) -> Result<PathBuf, String> {
     let source = Path::new(path);
     if source.extension().is_some_and(|e| e == "pack") {
         return Ok(source.to_path_buf());
     }
-    let pack = pack_path(source);
+    // the download's folder may be read-only or behind a file portal
+    let pack = data_dir.join(pack_path(source).file_name().ok_or("not a puzzle file")?);
     let modified = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).ok();
     // a newer download replaces the old pack; a deleted one keeps using it
     if !pack.exists() || modified(source) > modified(&pack) {
+        fs::create_dir_all(data_dir).map_err(|e| e.to_string())?;
         build_pack(source, &pack).map_err(|e| format!("Can't convert the puzzle file: {e}"))?;
     }
     Ok(pack)
@@ -259,9 +261,15 @@ fn import(app: &tauri::AppHandle, picked: tauri_plugin_dialog::FilePath) -> std:
 }
 
 #[tauri::command(async)]
-pub fn load_puzzles(path: String, min: i32, max: i32, theme: String, limit: usize) -> Result<Vec<Puzzle>, String> {
-    let pack = open_pack(path.trim())?;
-    let rows = pick(&pack, min, max, &theme, limit).map_err(|e| format!("Can't read the puzzle pack: {e}"))?;
+pub fn load_puzzles(app: tauri::AppHandle, path: String, min: i32, max: i32, theme: String, limit: usize) -> Result<Vec<Puzzle>, String> {
+    use tauri::Manager;
+    let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    load_from(&data_dir, &path, min, max, &theme, limit)
+}
+
+fn load_from(data_dir: &Path, path: &str, min: i32, max: i32, theme: &str, limit: usize) -> Result<Vec<Puzzle>, String> {
+    let pack = open_pack(data_dir, path.trim())?;
+    let rows = pick(&pack, min, max, theme, limit).map_err(|e| format!("Can't read the puzzle pack: {e}"))?;
     Ok(rows.iter().filter_map(|l| parse(l)).collect())
 }
 
@@ -297,9 +305,12 @@ mod tests {
         let csv = format!("PuzzleId,FEN,Moves,Rating\n{}", format!("{ROW}\n").repeat(3000));
         fs::write(&source, zstd::encode_all(csv.as_bytes(), 3).unwrap()).unwrap();
         let path = source.to_string_lossy().into_owned();
-        assert_eq!(load_puzzles(path.clone(), 1800, 1900, "long".into(), 50).unwrap().len(), 50);
+        let data = dir.join("data");
+        assert_eq!(load_from(&data, &path, 1800, 1900, "long", 50).unwrap().len(), 50);
+        assert!(data.join("db.pack").exists());
+        assert!(!dir.join("db.pack").exists());
         fs::remove_file(&source).unwrap();
-        assert!(load_puzzles(path, 100, 200, String::new(), 50).unwrap().is_empty());
+        assert!(load_from(&data, &path, 100, 200, "", 50).unwrap().is_empty());
         fs::remove_dir_all(dir).unwrap();
     }
 }
