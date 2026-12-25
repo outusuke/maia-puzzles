@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Maia Puzzles</title>
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="theme-skeuo.css" />
+  <link rel="stylesheet" href="ux.css" />
+</head>
+<body data-tab="puzzles">
+  <div id="app">
+    <main>
+    <div class="tabPanel active" id="puzzlesTab">
+      <section class="boardCol">
+        <div class="boardFrame"><div id="tacticsBoard" aria-label="puzzle board"></div></div>
+        <div id="tacticsPromo" class="hidden">
+          <div class="promo-inner">
+            <button data-piece="q" class="promo-btn"><img class="promo-img" alt="queen" /></button>
+            <button data-piece="r" class="promo-btn"><img class="promo-img" alt="rook" /></button>
+            <button data-piece="b" class="promo-btn"><img class="promo-img" alt="bishop" /></button>
+            <button data-piece="n" class="promo-btn"><img class="promo-img" alt="knight" /></button>
+          </div>
+        </div>
+      </section>
+      <aside class="side">
+        <form class="panel" id="tacticsForm">
+          <h2>Puzzles</h2>
+          <div class="inlineRow"><label for="tacticsPick">Puzzle file</label><button type="button" class="small" id="tacticsPick">Choose file</button></div>
+          <div class="inlineRow"><label for="tacticsMin">Rating</label>
+            <input type="number" id="tacticsMin" value="800" step="100" aria-label="minimum rating">
+            <span>to</span>
+            <input type="number" id="tacticsMax" value="1600" step="100" aria-label="maximum rating">
+          </div>
+          <div class="inlineRow"><label for="tacticsTheme">Theme</label>
+            <select id="tacticsTheme">
+              <option value="">Any</option>
+              <optgroup label="Phase">
+                <option value="opening">Opening</option>
+                <option value="middlegame">Middlegame</option>
+                <option value="endgame">Endgame</option>
+                <option value="rookEndgame">Rook endgame</option>
+                <option value="bishopEndgame">Bishop endgame</option>
+                <option value="pawnEndgame">Pawn endgame</option>
+                <option value="knightEndgame">Knight endgame</option>
+                <option value="queenEndgame">Queen endgame</option>
+                <option value="queenRookEndgame">Queen rook endgame</option>
+              </optgroup>
+              <optgroup label="Motifs">
+                <option value="advancedPawn">Advanced pawn</option>
+                <option value="attackingF2F7">Attacking f2 or f7</option>
+                <option value="capturingDefender">Capturing defender</option>
+                <option value="discoveredAttack">Discovered attack</option>
+                <option value="doubleCheck">Double check</option>
+                <option value="exposedKing">Exposed king</option>
+                <option value="fork">Fork</option>
+                <option value="hangingPiece">Hanging piece</option>
+                <option value="kingsideAttack">Kingside attack</option>
+                <option value="pin">Pin</option>
+                <option value="queensideAttack">Queenside attack</option>
+                <option value="sacrifice">Sacrifice</option>
+                <option value="skewer">Skewer</option>
+                <option value="trappedPiece">Trapped piece</option>
+              </optgroup>
+              <optgroup label="Advanced">
+                <option value="attraction">Attraction</option>
+                <option value="clearance">Clearance</option>
+                <option value="collinearMove">Collinear move</option>
+                <option value="defensiveMove">Defensive move</option>
+                <option value="deflection">Deflection</option>
+                <option value="interference">Interference</option>
+                <option value="intermezzo">Intermezzo</option>
+                <option value="quietMove">Quiet move</option>
+                <option value="zugzwang">Zugzwang</option>
+              </optgroup>
+              <optgroup label="Mates">
+                <option value="mate">Mate</option>
+                <option value="mateIn1">Mate in 1</option>
+                <option value="mateIn2">Mate in 2</option>
+                <option value="mateIn3">Mate in 3</option>
+                <option value="mateIn4">Mate in 4</option>
+                <option value="mateIn5">Mate in 5</option>
+              </optgroup>
+              <optgroup label="Mate patterns">
+                <option value="anastasiaMate">Anastasia’s mate</option>
+                <option value="arabianMate">Arabian mate</option>
+                <option value="backRankMate">Back rank mate</option>
+                <option value="balestraMate">Balestra mate</option>
+                <option value="blindSwineMate">Blind swine mate</option>
+                <option value="bodenMate">Boden’s mate</option>
+                <option value="cornerMate">Corner mate</option>
+                <option value="doubleBishopMate">Double bishop mate</option>
+                <option value="dovetailMate">Dovetail mate</option>
+                <option value="epauletteMate">Epaulette mate</option>
+                <option value="hookMate">Hook mate</option>
+                <option value="killBoxMate">Kill box mate</option>
+                <option value="pillsburysMate">Pillsbury’s mate</option>
+                <option value="morphysMate">Morphy’s mate</option>
+                <option value="operaMate">Opera mate</option>
+                <option value="swallowstailMate">Swallow’s tail mate</option>
+                <option value="triangleMate">Triangle mate</option>
+                <option value="vukovicMate">Vuković mate</option>
+                <option value="smotheredMate">Smothered mate</option>
+              </optgroup>
+              <optgroup label="Special moves">
+                <option value="castling">Castling</option>
+                <option value="enPassant">En passant</option>
+                <option value="promotion">Promotion</option>
+                <option value="underPromotion">Under promotion</option>
+              </optgroup>
+              <optgroup label="Goal and length">
+                <option value="equality">Equality</option>
+                <option value="advantage">Advantage</option>
+                <option value="crushing">Crushing</option>
+                <option value="oneMove">One move</option>
+                <option value="short">Short</option>
+                <option value="long">Long</option>
+                <option value="veryLong">Very long</option>
+              </optgroup>
+              <optgroup label="Source games">
+                <option value="master">Master</option>
+                <option value="masterVsMaster">Master vs master</option>
+                <option value="superGM">Super GM</option>
+              </optgroup>
+            </select>
+          </div>
+          <button type="submit" class="primary">Load puzzles</button>
+        </form>
+        <div class="panel">
+          <p id="tacticsStatus" role="status">Choose a puzzle file to start.</p>
+          <div class="actions">
+            <button type="button" class="small" id="tacticsBack" disabled aria-label="previous move">◀</button>
+            <button type="button" class="small" id="tacticsFwd" disabled aria-label="next move">▶</button>
+          </div>
+          <div class="actions">
+            <button type="button" class="small" id="tacticsHint" disabled>Hint</button>
+            <button type="button" class="small" id="tacticsSolve" disabled>Show solution</button>
+            <button type="button" class="small" id="tacticsNext" disabled>Next puzzle</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="engHead">
+            <label class="engTitle"><input type="checkbox" id="tacticsSf" autocomplete="off"> <i class="keyDot" style="background:#3b6ef2"></i>Stockfish</label>
+          </div>
+          <div id="tacticsSfOut" class="hint" aria-live="polite"></div>
+        </div>
+        <div class="panel">
+          <div class="engHead">
+            <label class="engTitle"><input type="checkbox" id="tacticsMaia" autocomplete="off"> <i class="keyDot" style="background:#9b4fd8"></i>Maia</label>
+            <select id="tacticsRating" aria-label="Maia rating"></select>
+          </div>
+          <div id="tacticsMaiaOut" class="hint" aria-live="polite"></div>
+        </div>
+        <button type="button" class="small aboutOpen">Settings</button>
+      </aside>
+    </div>
+    </main>
+  </div>
+
+  <div id="about-overlay" role="dialog" aria-modal="true" aria-labelledby="about-title">
+    <div class="aboutCard">
+      <h2 id="about-title">maia<span>·3</span></h2>
+      <p id="about-version"></p>
+      <p>Offline chess puzzles with Stockfish and Maia-3. Everything runs on this device.</p>
+
+      <h3>Stockfish</h3>
+      <div class="setRow"><label for="sfThreads">Stockfish threads</label>
+        <select id="sfThreads"></select>
+      </div>
+      <div class="setRow"><label for="sfHash">Stockfish memory</label>
+        <select id="sfHash">
+          <option value="">Default (128 MB)</option>
+          <option value="64">64 MB</option>
+          <option value="256">256 MB</option>
+          <option value="512">512 MB</option>
+        </select>
+      </div>
+
+      <h3>Board</h3>
+      <label class="checkRow"><input type="checkbox" id="pref-destinations" checked /> Show piece destinations</label>
+      <h3>Theme</h3>
+      <div class="segmented" id="theme-select" role="radiogroup" aria-label="Theme">
+        <button type="button" role="radio" data-value="minimal" aria-checked="true" class="active">Minimal</button>
+        <button type="button" role="radio" data-value="skeuo" aria-checked="false">Skeuomorphic</button>
+      </div>
+      <details class="aboutFold">
+        <summary>Credits and license</summary>
+        <ul>
+          <li>Maia-3<span>The human-like engine, by CSSLab</span></li>
+          <li>Stockfish<span>Analyzes puzzle positions</span></li>
+          <li>ONNX Runtime<span>Runs the Maia model on the device</span></li>
+          <li>Tauri<span>The app framework</span></li>
+          <li>maia-platform-frontend<span>Basis for the Maia move view</span></li>
+          <li>offline-chess-puzzles<span>Puzzle features, by brianch (MIT)</span></li>
+          <li>Lichess<span>Puzzle data (CC0)</span></li>
+          <li>Chess pieces<span>Colin M. L. Burnett, CC BY-SA 3.0</span></li>
+        </ul>
+        <p>Free software under the GNU GPL v3.</p>
+      </details>
+      <div class="aboutRepo">
+        <code>github.com/outusuke/maia-puzzles</code>
+      </div>
+      <button class="primary" id="about-close" type="button">Close</button>
+    </div>
+  </div>
+
+  <script src="log.js"></script>
+  <script src="board.js"></script>
+  <script src="about.js"></script>
+  <script src="tactics.js"></script>
+</body>
+</html>

@@ -1,0 +1,350 @@
+:root {
+  color-scheme: dark;
+  --light-square: #ecdcbc;
+  --dark-square: #b08a62;
+  --highlight: rgba(155, 199, 0, 0.55);
+  --last-move: rgba(255, 214, 51, 0.5);
+  --check: rgba(220, 50, 47, 0.65);
+  --bg: #101319;
+  --panel-bg: #171b23;
+  --panel-bg-2: #212631;
+  --border: #262c38;
+  --text: #eef0f4;
+  --muted: #9ba3b1;
+  --accent: #7aa2ff;
+  --accent-hover: #93b3ff;
+  --on-accent: #0a1022;
+  --danger: #ff8f8a;
+
+  --rail-w: 72px;
+  --tabbar-h: 0px;
+  --gap: 20px;
+  --pad: 16px;
+  --side-w: clamp(280px, 30vw, 360px);
+  --status-h: 32px;
+  --strip-h: 26px;
+  --dock-h: 48px;
+  --col-gap: 4px;
+  --vh: 100vh;
+  --stack-h: calc(var(--status-h) + 2 * var(--strip-h) + var(--dock-h) + 4 * var(--col-gap));
+  --cell: clamp(30px, min(
+    calc((var(--vh) - var(--stack-h) - 2 * var(--pad)) / 8),
+    calc((100vw - var(--rail-w) - var(--side-w) - var(--gap) - 2 * var(--pad)) / 8)
+  ), 100px);
+}
+@supports (height: 100dvh) {
+  :root { --vh: 100dvh; }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button, select, input, textarea { font: inherit; color: inherit; }
+
+#app { height: var(--vh); padding-left: var(--rail-w); }
+main { height: 100%; overflow: hidden; }
+
+.tabPanel { display: none; }
+.tabPanel.active {
+  display: grid;
+  grid-template-columns: calc(var(--cell) * 8) minmax(0, var(--side-w));
+  gap: var(--gap);
+  justify-content: center;
+  align-content: center;
+  height: 100%;
+  padding: var(--pad);
+}
+
+.boardCol { position: relative; width: calc(var(--cell) * 8); display: flex; flex-direction: column; gap: var(--col-gap); }
+
+#board, #tacticsBoard {
+  position: relative;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#board, #tacticsBoard {
+  display: grid;
+  grid-template-columns: repeat(8, var(--cell));
+  grid-template-rows: repeat(8, var(--cell));
+}
+
+.side {
+  height: calc(var(--stack-h) + 8 * var(--cell));
+  min-width: 0; display: flex; flex-direction: column; gap: 10px; padding-right: 10px; /* room for the overlay scrollbar */
+  overflow-y: auto; overflow-anchor: none; scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+}
+.side > * { flex: none; }
+
+.panel { background: var(--panel-bg); border-radius: 14px; padding: 14px; }
+.panel h2 {
+  margin: 0 0 10px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+}
+.hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+
+select, input[type="text"], #tacticsForm input[type="number"], textarea {
+  min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--panel-bg-2); font-size: 14px;
+}
+textarea { display: block; width: 100%; margin-bottom: 10px; resize: vertical; }
+input[type="range"] { width: 100%; margin: 0; accent-color: var(--accent); }
+
+button.primary {
+  width: 100%; min-height: 46px; border: 0; border-radius: 12px; background: var(--accent); color: var(--on-accent);
+  font-size: 15px; font-weight: 700; cursor: pointer;
+}
+button.primary:hover { background: var(--accent-hover); }
+button.primary:disabled { background: #2a2f3a; color: #6d7482; cursor: not-allowed; }
+button.small {
+  min-height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--panel-bg-2);
+  font-size: 13px; cursor: pointer;
+}
+button.small:hover:not(:disabled) { background: #2a303d; }
+button.small:disabled { opacity: 0.4; cursor: default; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions { margin-top: 10px; }
+.actions > * { flex: 1 1 auto; }
+.inlineRow { display: flex; align-items: center; gap: 8px; }
+
+.segmented { display: flex; gap: 4px; padding: 4px; background: var(--bg); border-radius: 12px; }
+.segmented button {
+  flex: 1; min-height: 38px; border: 0; border-radius: 9px; background: transparent; color: var(--muted);
+  font-size: 13px; cursor: pointer;
+}
+.segmented button:hover { color: var(--text); }
+.segmented button.active { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.checkRow { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+/* two sticky bars at top: 0 would overlap while practice is paused */
+/* the list shows the answers, so it waits until the puzzles are done */
+.engHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.engTitle { font-size: 14px; font-weight: 600; }
+.engHead select { min-height: 32px; padding: 2px 8px; font-size: 13px; }
+
+.square {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: min(6.5vh, 52px);
+  cursor: pointer;
+}
+
+.square.light { background: var(--light-square); }
+.square.dark { background: var(--dark-square); }
+
+.square.selected::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--highlight);
+}
+
+.square.last-move::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--last-move);
+}
+
+.square.in-check::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, var(--check) 0%, transparent 75%);
+}
+
+.square .piece {
+  position: relative;
+  z-index: 2;
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,0.4));
+  transition: transform 60ms ease;
+}
+.square.dragging .piece { opacity: 0.35; }
+.slide-piece {
+  position: fixed;
+  left: 0;
+  top: 0;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 999;
+  will-change: transform;
+}
+
+.noDestinations .move-dot::before { display: none; }
+.move-dot::before {
+  content: "";
+  position: absolute;
+  width: 28%;
+  height: 28%;
+  border-radius: 50%;
+  background: rgba(20, 20, 20, 0.35);
+  z-index: 1;
+}
+.move-dot.capture::before {
+  width: 92%;
+  height: 92%;
+  background: transparent;
+  border: 6px solid rgba(20, 20, 20, 0.35);
+  border-radius: 50%;
+}
+
+.coord {
+  position: absolute;
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.65;
+  z-index: 1;
+}
+.coord.file { bottom: 2px; right: 3px; }
+.coord.rank { top: 2px; left: 3px; }
+.square.light .coord { color: var(--dark-square); }
+.square.dark .coord { color: var(--light-square); }
+
+#tacticsPromo {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+#tacticsPromo.hidden { display: none; }
+.promo-inner {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  gap: 10px;
+}
+.promo-btn {
+  width: 60px;
+  height: 60px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-bg-2);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.promo-btn:hover { background: var(--accent); }
+.promo-img {
+  width: 80%;
+  height: 80%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.square { cursor: grab; }
+.square.drag-over::after {
+  content: ""; position: absolute; inset: 0;
+  background: rgba(59, 110, 242, 0.28); z-index: 1;
+}
+.drag-ghost {
+  position: fixed;
+  left: 0; top: 0;
+  will-change: transform;
+  width: 52px; height: 52px;
+  pointer-events: none;
+  z-index: 1000;
+  filter: drop-shadow(0 3px 6px rgba(0,0,0,0.55));
+  opacity: 0.92;
+}
+
+/* Position editor overlay */
+
+/* Analyze / Practice tab */
+/* Absolutely positioned in a fixed-height wrapper so the SVG's redraw size can't feed back into the layout width (resize loop). */
+
+/* --pp (0..1) is set in puzzles.js */
+
+.square, .square *, .drag-ghost {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+body.is-dragging, body.is-dragging * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  cursor: grabbing !important;
+}
+
+.board-arrows {
+  position: absolute;
+  left: 0; top: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 5;
+  overflow: visible;
+}
+.keyDot { display: inline-block; width: 16px; height: 5px; border-radius: 3px; margin-right: 8px; vertical-align: middle; }
+
+/* Human insights */
+
+/* Live engine */
+.engHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+.square { touch-action: none; }
+
+#about-overlay {
+  position: fixed; inset: 0; z-index: 70; display: none; align-items: center; justify-content: center;
+  overflow-y: auto; background: rgba(10, 10, 14, 0.72);
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+}
+#about-overlay.show { display: flex; }
+.aboutCard {
+  background: var(--panel-bg); border-radius: 20px; padding: 24px 22px 20px; width: min(420px, 100%);
+  max-height: 100%; overflow-y: auto; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+.aboutCard h2 { margin: 0; font-size: 28px; letter-spacing: -0.03em; }
+.aboutCard h2 span { color: var(--accent); }
+.aboutCard h3 { margin: 18px 0 8px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.aboutCard p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; }
+#about-version { color: var(--muted); font-size: 13px; }
+#about-version:empty { display: none; }
+.aboutCard ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.aboutCard li span { display: block; color: var(--muted); font-size: 12.5px; }
+.aboutRepo { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.aboutRepo code { flex: 1; min-width: 0; font-size: 12.5px; color: var(--muted); word-break: break-all; user-select: all; }
+#about-close { width: 100%; margin-top: 20px; }
+
+/* Phones and narrow windows: board on top, the side panel scrolls under it, tabs at the bottom. */
+@media (max-width: 759px) and (min-height: 521px) {
+  :root {
+    --pad: 0px;
+    --strip-h: 24px;
+    --cell: clamp(32px, min(
+      calc(100vw / 8),
+      calc((var(--vh) - var(--tabbar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--stack-h) - 160px) / 8)
+    ), 100px);
+  }
+  #app { padding: env(safe-area-inset-top) 0 0; }
+  main { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
+  .tabPanel.active { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; }
+  .side { align-self: stretch; flex: 1 1 0; height: auto; min-height: 0; padding: 0 12px 12px; }
+}
+
+/* Short windows (phones on their side): drop the player strips so the board keeps its size. */
+@media (max-height: 520px) {
+  :root { --pad: 8px; --gap: 12px; --status-h: 20px; --strip-h: 0px; --dock-h: 44px; --side-w: clamp(240px, 36vw, 340px); }
+}
+#tacticsForm { display: flex; flex-direction: column; gap: 10px; }
+#tacticsForm label { width: 6em; flex: none; }
+/* WebKitGTK gives inputs a wide default that spills out of the panel */
+#tacticsForm input, #tacticsForm select, #tacticsPick { flex: 1; min-width: 0; width: 100%; }
+#tacticsPick { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

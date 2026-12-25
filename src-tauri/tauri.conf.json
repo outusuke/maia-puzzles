@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Maia Puzzles",
+  "version": "0.1.0",
+  "identifier": "dev.maiachess.maiapuzzles",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Maia Puzzles",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 760,
+        "minHeight": 560,
+        "resizable": true,
+        "center": true,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["appimage", "deb", "nsis"],
+    "category": "Game",
+    "shortDescription": "Offline chess puzzles with Maia-3 and Stockfish",
+    "longDescription": "Solve Lichess puzzles offline, with Stockfish analysis and Maia-3 (CSSLab) human move predictions.",
+    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "resources": ["resources/models/*", "resources/ort/*", "resources/stockfish/*"],
+    "linux": {
+      "deb": {
+        "depends": []
+      }
+    }
+  }
+}
