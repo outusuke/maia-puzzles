@@ -67,7 +67,12 @@ fn matches(line: &str, min: i32, max: i32, theme: &str) -> bool {
         && (theme.is_empty() || cols.get(7).is_some_and(|t| t.split_whitespace().any(|x| x == theme)))
 }
 
-const MAGIC: &[u8; 8] = b"PZPACK01";
+const MAGIC: &[u8; 8] = b"PZPACK03";
+// earlier layouts stay readable if the download is gone
+const OLD_MAGICS: [&[u8]; 2] = [b"PZPACK01", b"PZPACK02"];
+// the full database makes a pack bigger than the download
+const MIN_POPULARITY: i32 = 90;
+const MIN_PLAYS: u32 = 1000;
 const BLOCK_BYTES: usize = 128 * 1024;
 const PER_BLOCK: usize = 10;
 const ENTRY_BYTES: usize = 14;
@@ -86,6 +91,12 @@ fn pack_path(source: &Path) -> PathBuf {
     let name = source.to_string_lossy();
     let name = name.strip_suffix(".zst").unwrap_or(&name);
     PathBuf::from(format!("{}.pack", name.strip_suffix(".csv").unwrap_or(name)))
+}
+
+// files without these columns are kept whole
+fn worth_keeping(cols: &[&str]) -> bool {
+    cols.get(5).and_then(|c| c.parse::<i32>().ok()).is_none_or(|p| p >= MIN_POPULARITY)
+        && cols.get(6).and_then(|c| c.parse::<u32>().ok()).is_none_or(|n| n >= MIN_PLAYS)
 }
 
 fn write_block(out: &mut impl Write, offset: &mut u64, index: &mut Vec<Block>, bucket: u16, rows: &mut String) -> std::io::Result<()> {
@@ -114,11 +125,13 @@ fn build_pack(source: &Path, pack: &Path) -> std::io::Result<()> {
         let line = line?;
         let cols: Vec<&str> = line.split(',').collect();
         let Some(rating) = cols.get(3).and_then(|r| r.parse::<i32>().ok()) else { continue };
+        if !worth_keeping(&cols) {
+            continue;
+        }
         let key = bucket(rating);
         let rows = pending.entry(key).or_default();
-        // unused columns stay empty so the column numbers match the CSV
-        let themes = cols.get(7).copied().unwrap_or("");
-        rows.push_str(&format!("{},{},{},{},,,,{}\n", cols[0], cols[1], cols[2], cols[3], themes));
+        rows.push_str(&line);
+        rows.push('\n');
         if rows.len() >= BLOCK_BYTES {
             write_block(&mut out, &mut offset, &mut index, key, rows)?;
         }
@@ -146,7 +159,7 @@ fn read_index(file: &mut File) -> std::io::Result<Vec<Block>> {
     let mut footer = [0u8; 16];
     file.read_exact(&mut footer)?;
     let start = u64::from_le_bytes(footer[..8].try_into().unwrap());
-    if &footer[8..] != MAGIC || start > end {
+    if (&footer[8..] != MAGIC && !OLD_MAGICS.contains(&&footer[8..])) || start > end {
         return Err(bad());
     }
     let mut raw = vec![0; (end - start) as usize];
@@ -198,6 +211,12 @@ fn pick(pack: &Path, min: i32, max: i32, theme: &str, limit: usize) -> std::io::
     Ok(picked)
 }
 
+fn is_old(pack: &Path) -> bool {
+    let mut tail = [0u8; 8];
+    File::open(pack).is_ok_and(|mut f| f.seek(SeekFrom::End(-8)).is_ok() && f.read_exact(&mut tail).is_ok())
+        && OLD_MAGICS.contains(&&tail[..])
+}
+
 fn open_pack(data_dir: &Path, path: &str) -> Result<PathBuf, String> {
     let source = Path::new(path);
     if source.extension().is_some_and(|e| e == "pack") {
@@ -207,7 +226,7 @@ fn open_pack(data_dir: &Path, path: &str) -> Result<PathBuf, String> {
     let pack = data_dir.join(pack_path(source).file_name().ok_or("not a puzzle file")?);
     let modified = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).ok();
     // a newer download replaces the old pack; a deleted one keeps using it
-    if !pack.exists() || modified(source) > modified(&pack) {
+    if !pack.exists() || modified(source) > modified(&pack) || (source.is_file() && is_old(&pack)) {
         fs::create_dir_all(data_dir).map_err(|e| e.to_string())?;
         build_pack(source, &pack).map_err(|e| format!("Can't convert the puzzle file: {e}"))?;
     }
@@ -238,7 +257,7 @@ fn import_name(file: &Path) -> std::io::Result<&'static str> {
     let mut tail = [0u8; 8];
     file.seek(SeekFrom::End(-8))?;
     file.read_exact(&mut tail)?;
-    Ok(if &tail == MAGIC {
+    Ok(if &tail == MAGIC || OLD_MAGICS.contains(&&tail[..]) {
         "puzzles.pack"
     } else if head == [0x28, 0xb5, 0x2f, 0xfd] {
         "puzzles.csv.zst"
@@ -307,6 +326,15 @@ mod tests {
     }
 
     #[test]
+    fn drops_unpopular_and_rarely_played() {
+        let keeps = |row: &str| worth_keeping(&row.split(',').collect::<Vec<_>>());
+        assert!(keeps(ROW));
+        assert!(!keeps(&ROW.replace(",95,8000,", ",89,8000,")));
+        assert!(!keeps(&ROW.replace(",95,8000,", ",95,999,")));
+        assert!(keeps("id,fen,moves,1500"));
+    }
+
+    #[test]
     fn converts_zst_and_loads_from_the_pack() {
         let dir = std::env::temp_dir().join(format!("puzzlepack-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
@@ -318,6 +346,14 @@ mod tests {
         assert_eq!(load_from(&data, &path, 1800, 1900, "long", 50).unwrap().len(), 50);
         assert!(data.join("db.pack").exists());
         assert!(!dir.join("db.pack").exists());
+        let kept = pick(&data.join("db.pack"), 1800, 1900, "", 1).unwrap();
+        assert_eq!(kept, [ROW]);
+        let mut old = fs::read(data.join("db.pack")).unwrap();
+        let end = old.len();
+        old[end - 8..].copy_from_slice(OLD_MAGICS[0]);
+        fs::write(data.join("db.pack"), old).unwrap();
+        load_from(&data, &path, 1800, 1900, "", 1).unwrap();
+        assert!(!is_old(&data.join("db.pack")));
         assert_eq!(import_name(&source).unwrap(), "puzzles.csv.zst");
         assert_eq!(import_name(&data.join("db.pack")).unwrap(), "puzzles.pack");
         fs::remove_file(&source).unwrap();
