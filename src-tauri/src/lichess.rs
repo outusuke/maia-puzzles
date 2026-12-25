@@ -16,6 +16,7 @@ pub struct Puzzle {
     ucis: Vec<String>,
     sans: Vec<String>,
     fens: Vec<String>,
+    themes: Vec<String>,
 }
 
 fn promotion(c: char) -> Option<Piece> {
@@ -50,7 +51,8 @@ fn parse(line: &str) -> Option<Puzzle> {
     if ucis.is_empty() {
         return None;
     }
-    Some(Puzzle { id: cols[0].to_string(), rating: cols.get(3)?.parse().ok()?, fen, ucis, sans, fens })
+    let themes = cols.get(7).map_or_else(Vec::new, |t| t.split_whitespace().map(String::from).collect());
+    Some(Puzzle { themes, id: cols[0].to_string(), rating: cols.get(3)?.parse().ok()?, fen, ucis, sans, fens })
 }
 
 fn matches(line: &str, min: i32, max: i32, theme: &str) -> bool {
@@ -270,6 +272,7 @@ mod tests {
         assert_eq!(p.ucis[0], "e6e7");
         assert_eq!(p.ucis.len(), 5);
         assert_eq!(p.fens.len(), 5);
+        assert_eq!(p.themes, ["crushing", "long"]);
     }
 
     #[test]

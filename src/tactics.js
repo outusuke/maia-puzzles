@@ -41,6 +41,48 @@ try { txScore = JSON.parse(localStorage.getItem("puzzleScore")) || txScore; } ca
 let txAided = false, txRedo = false, txResolved = false;
 txScore.missed ||= [];
 txScore.history ||= [];
+txScore.perf ||= {};
+delete txScore.themes;
+// these describe length or source rather than a skill to train
+const SKIP_THEMES = ["oneMove", "short", "long", "veryLong", "crushing", "advantage", "equality",
+  "master", "masterVsMaster", "superGM"];
+const MIN_TRIES = 5;
+
+function txCountThemes(themes = [], won, rating) {
+  for (const name of themes.filter((t) => !SKIP_THEMES.includes(t) && !/^mateIn/.test(t))) {
+    const [solved, tries, ratings] = txScore.perf[name] || [0, 0, 0];
+    txScore.perf[name] = [solved + (won ? 1 : 0), tries + 1, ratings + rating];
+  }
+}
+
+// Lichess dashboard formula
+function txPerformance([solved, tries, ratings]) {
+  return Math.round(ratings / tries - 500 + 1000 * solved / tries);
+}
+
+function txTrain(name, label) {
+  if (![...tx.theme.options].some((o) => o.value === name)) tx.theme.add(new Option(label, name));
+  tx.theme.value = name;
+  tx.form.requestSubmit(tx.form.querySelector('button[type="submit"]'));
+}
+
+function txShowWeak() {
+  const box = document.getElementById("tacticsWeak");
+  const weak = Object.entries(txScore.perf)
+    .filter(([, [solved, tries]]) => tries >= MIN_TRIES && solved < tries)
+    .sort(([, a], [, b]) => txPerformance(a) - txPerformance(b))
+    .slice(0, 3);
+  box.replaceChildren(...(weak.length ? ["Weakest themes: "] : []), ...weak.map(([name, stats]) => {
+    const label = name.replace(/([a-z])([A-Z0-9])/g, "$1 $2").toLowerCase();
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "small";
+    button.textContent = `${label} ${txPerformance(stats)} (${stats[0]}/${stats[1]})`;
+    button.addEventListener("click", () => txTrain(name, label));
+    return button;
+  }));
+}
+txShowWeak();
 const REDO_DELAY = 24 * 60 * 60 * 1000;
 
 function txDue() {
@@ -97,11 +139,13 @@ function txRate(won) {
     if (!txScore.history.length) txScore.history.push(before);
     Object.assign(txScore, glicko(txScore, rating, won ? 1 : 0));
     txScore.history = txScore.history.concat(Math.round(txScore.r)).slice(-500);
+    txCountThemes(puzzle.themes, won, rating);
   }
   txScore.seen = txScore.seen.concat(id).slice(-5000);
   if (won) txSaveScore();
   else txSchedule(puzzle, false);
   txShowGraph();
+  txShowWeak();
   txShowScore(txAided ? undefined : Math.round(txScore.r) - before);
 }
 
