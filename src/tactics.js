@@ -296,7 +296,28 @@ async function txAttempt(from, to) {
   txRender();
 }
 
+let txNoteId = 0;
+async function txMaiaNote(puzzle) {
+  const note = document.getElementById("tacticsNote"), request = ++txNoteId;
+  const rating = Number(tx.rating.value), [first] = puzzle.ucis;
+  try {
+    await invoke("start_insights_engine", { command: await txModelId() });
+    const data = await invoke("human_moves", {
+      startFen: puzzle.fen, ucis: [], played: first, ratings: [rating], rating,
+    });
+    const move = data.moves.find((m) => m.uci === first);
+    // a newer puzzle may have finished while Maia was thinking
+    if (request !== txNoteId) return;
+    note.textContent = move
+      ? `Puzzle rated ${puzzle.rating}: Maia ${rating} plays the first move, ${puzzle.sans[0]}, ${hiPct(move.prob)} of the time.`
+      : "";
+  } catch {
+    if (request === txNoteId) note.textContent = "";
+  }
+}
+
 function txDone(text) {
+  txMaiaNote(txList[txIndex]);
   txBusy = true;
   tx.hint.disabled = tx.solve.disabled = true;
   tx.next.disabled = txIndex + 1 >= txList.length;
