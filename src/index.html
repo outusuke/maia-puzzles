@@ -11,6 +11,10 @@
 </head>
 <body data-tab="puzzles">
   <div id="app">
+    <nav class="tabs" aria-label="sections">
+      <button type="button" data-tab="puzzles" aria-current="page">Puzzles</button>
+      <button type="button" data-tab="dashboard">Dashboard</button>
+    </nav>
     <main>
     <div class="tabPanel active" id="puzzlesTab">
       <section class="boardCol">
@@ -171,6 +175,22 @@
         </div>
         <button type="button" class="small aboutOpen">Settings</button>
       </aside>
+    </div>
+    <div class="tabPanel" id="dashboardTab">
+      <div class="dashStats">
+        <div class="panel"><strong id="dash-played"></strong>played</div>
+        <div class="panel"><strong id="dash-solved"></strong>solved</div>
+        <div class="panel"><strong id="dash-performance"></strong>performance</div>
+      </div>
+      <div class="panel">
+        <h2>Improvement areas</h2>
+        <div class="themeList" id="dash-weak"></div>
+      </div>
+      <div class="panel">
+        <h2>Strengths</h2>
+        <div class="themeList" id="dash-strong"></div>
+      </div>
+      <p class="hint">Theme performance (solved/tried). Tap a theme to train it.</p>
     </div>
     </main>
   </div>

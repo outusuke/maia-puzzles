@@ -65,6 +65,8 @@ kbd {
     ), 100px);
   }
   :root[data-theme="minimal"] #app { padding-top: var(--head-h); }
+  :root[data-theme="minimal"] .tabs { inset: 0 0 auto 0; width: auto; height: var(--head-h); flex-direction: row; align-items: center; }
+  :root[data-theme="minimal"] .tabs button { padding: 0 18px; font-size: 14px; }
 }
 
 /* once a game is open, Load a game stays right under the tabs (folded to one line), so no scrolling to paste */

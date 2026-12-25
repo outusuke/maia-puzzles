@@ -63,6 +63,17 @@ main { height: 100%; overflow: hidden; }
   padding: var(--pad);
 }
 
+/* a left rail, matching the space --rail-w keeps free */
+.tabs { position: fixed; inset: 0 auto 0 0; width: var(--rail-w); z-index: 10; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 4px; }
+.tabs button { min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; }
+.tabs button[aria-current] { background: var(--panel-bg-2); color: var(--accent); font-weight: 700; }
+#dashboardTab.active { display: flex; flex-direction: column; justify-content: flex-start; gap: 10px; width: min(640px, 100%); margin: 0 auto; padding: var(--pad) 12px; overflow-y: auto; }
+#dashboardTab > * { flex: none; }
+.dashStats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.dashStats .panel { text-align: center; color: var(--muted); font-size: 12px; }
+.dashStats strong { display: block; color: var(--text); font-size: 24px; }
+.themeList { display: flex; flex-wrap: wrap; gap: 8px; }
+
 .boardCol { position: relative; width: calc(var(--cell) * 8); display: flex; flex-direction: column; gap: var(--col-gap); }
 
 #board, #tacticsBoard {
@@ -327,6 +338,7 @@ body.is-dragging, body.is-dragging * {
 @media (max-width: 759px) and (min-height: 521px) {
   :root {
     --pad: 0px;
+    --tabbar-h: 52px;
     --strip-h: 24px;
     --cell: clamp(32px, min(
       calc(100vw / 8),
@@ -334,6 +346,8 @@ body.is-dragging, body.is-dragging * {
     ), 100px);
   }
   #app { padding: env(safe-area-inset-top) 0 0; }
+  .tabs { inset: auto 0 0 0; width: auto; height: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); flex-direction: row; padding: 4px 8px env(safe-area-inset-bottom); background: var(--panel-bg); }
+  .tabs button { flex: 1; }
   main { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
   .tabPanel.active { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; }
   .side { align-self: stretch; flex: 1 1 0; height: auto; min-height: 0; padding: 0 12px 12px; }

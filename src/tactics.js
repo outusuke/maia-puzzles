@@ -66,27 +66,68 @@ function txTrain(name, label) {
   tx.form.requestSubmit(tx.form.querySelector('button[type="submit"]'));
 }
 
-function txShowWeak() {
-  const box = document.getElementById("tacticsWeak");
-  // Lichess gives every puzzle exactly one phase, so the three add up to the overall total
-  const overall = txPerformance(["opening", "middlegame", "endgame"]
-    .map((phase) => txScore.perf[phase] || [0, 0, 0])
-    .reduce((sum, stats) => sum.map((v, i) => v + stats[i])));
-  const weak = Object.entries(txScore.perf)
-    .filter(([, stats]) => stats[1] >= MIN_TRIES && stats[1] - stats[0] >= 3 && txPerformance(stats) < overall)
-    .sort(([, a], [, b]) => txPerformance(a) - txPerformance(b))
-    .slice(0, 3);
-  box.replaceChildren(...(weak.length ? ["Weakest themes: "] : []), ...weak.map(([name, stats]) => {
-    const label = name.replace(/([a-z])([A-Z0-9])/g, "$1 $2").toLowerCase();
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "small";
-    button.textContent = `${label} ${txPerformance(stats)} (${stats[0]}/${stats[1]})`;
-    button.addEventListener("click", () => txTrain(name, label));
-    return button;
-  }));
+function txThemeButton([name, stats]) {
+  const label = name.replace(/([a-z])([A-Z0-9])/g, "$1 $2").toLowerCase();
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "small";
+  button.textContent = `${label} ${txPerformance(stats)} (${stats[0]}/${stats[1]})`;
+  button.addEventListener("click", () => {
+    txShowTab("puzzles");
+    txTrain(name, label);
+  });
+  return button;
 }
-txShowWeak();
+
+function txThemeSummary() {
+  // Lichess gives every puzzle exactly one phase, so the three add up to the overall total
+  const total = ["opening", "middlegame", "endgame"]
+    .map((phase) => txScore.perf[phase] || [0, 0, 0])
+    .reduce((sum, stats) => sum.map((v, i) => v + stats[i]));
+  const overall = txPerformance(total);
+  const ranked = Object.entries(txScore.perf)
+    .filter(([, [, tries]]) => tries >= MIN_TRIES)
+    .sort(([, a], [, b]) => txPerformance(a) - txPerformance(b));
+  const weak = ranked.filter(([, stats]) => stats[1] - stats[0] >= 3 && txPerformance(stats) < overall);
+  const strong = ranked.filter(([, stats]) => stats[0] >= 3 && txPerformance(stats) > overall).reverse();
+  return { total, overall, weak, strong };
+}
+
+function txShowWeak() {
+  const weak = txThemeSummary().weak.slice(0, 3);
+  document.getElementById("tacticsWeak")
+    .replaceChildren(...(weak.length ? ["Weakest themes: "] : []), ...weak.map(txThemeButton));
+}
+
+const dash = Object.fromEntries(["played", "solved", "performance", "weak", "strong"]
+  .map((n) => [n, document.getElementById("dash-" + n)]));
+
+function txShowDashboard() {
+  const { total: [solved, tries], overall, weak, strong } = txThemeSummary();
+  dash.played.textContent = tries;
+  dash.solved.textContent = tries ? `${Math.round(solved / tries * 100)}%` : "–";
+  dash.performance.textContent = tries ? overall : "–";
+  for (const [box, themes] of [[dash.weak, weak], [dash.strong, strong]]) {
+    box.replaceChildren(...(themes.length ? themes.map(txThemeButton) : ["None yet."]));
+  }
+}
+
+function txShowTab(name) {
+  if (name === "dashboard") txShowDashboard();
+  document.body.dataset.tab = name;
+  for (const panel of document.querySelectorAll(".tabPanel")) {
+    panel.classList.toggle("active", panel.id === name + "Tab");
+  }
+  for (const button of document.querySelectorAll(".tabs button")) {
+    button.toggleAttribute("aria-current", button.dataset.tab === name);
+  }
+}
+
+document.querySelector(".tabs").addEventListener("click", (e) => {
+  const button = e.target.closest("button[data-tab]");
+  if (button) txShowTab(button.dataset.tab);
+});
+
 const REDO_DELAY = 24 * 60 * 60 * 1000;
 
 function txDue() {
