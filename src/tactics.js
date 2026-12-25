@@ -68,8 +68,12 @@ function txTrain(name, label) {
 
 function txShowWeak() {
   const box = document.getElementById("tacticsWeak");
+  // Lichess gives every puzzle exactly one phase, so the three add up to the overall total
+  const overall = txPerformance(["opening", "middlegame", "endgame"]
+    .map((phase) => txScore.perf[phase] || [0, 0, 0])
+    .reduce((sum, stats) => sum.map((v, i) => v + stats[i])));
   const weak = Object.entries(txScore.perf)
-    .filter(([, [solved, tries]]) => tries >= MIN_TRIES && solved < tries)
+    .filter(([, stats]) => stats[1] >= MIN_TRIES && stats[1] - stats[0] >= 3 && txPerformance(stats) < overall)
     .sort(([, a], [, b]) => txPerformance(a) - txPerformance(b))
     .slice(0, 3);
   box.replaceChildren(...(weak.length ? ["Weakest themes: "] : []), ...weak.map(([name, stats]) => {
@@ -122,8 +126,9 @@ txShowGraph();
 function txShowScore(change) {
   const sign = change > 0 ? "+" : "";
   document.getElementById("tacticsScore").textContent =
-    `Your puzzle rating: ${Math.round(txScore.r)}${txScore.rd > 110 ? "?" : ""}` +
-    (change === undefined ? "" : ` (${sign}${change})`);
+    `Your rating: ${Math.round(txScore.r)}` +
+    (change === undefined ? "" : ` (${sign}${change})`) +
+    (txScore.rd > 110 ? " · still settling" : "");
 }
 txShowScore();
 
