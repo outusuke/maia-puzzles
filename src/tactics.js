@@ -240,7 +240,8 @@ function txSeek(count) {
   const puzzle = txList[txIndex];
   txPlayed = puzzle.ucis.slice(0, count);
   txFen = count ? puzzle.fens[count - 1] : puzzle.fen;
-  txLast = count ? uciToSquares(puzzle.ucis[count - 1]) : null;
+  const last = count ? puzzle.ucis[count - 1] : puzzle.setup;
+  txLast = last ? uciToSquares(last) : null;
   tx.back.disabled = count === 0;
   tx.fwd.disabled = count === puzzle.ucis.length;
   txRender();
@@ -348,6 +349,7 @@ function txAutoNext() {
   }, 1200);
 }
 
+let txLoadId = 0;
 function txLoad(index) {
   const puzzle = txList[index];
   txIndex = index;
@@ -358,13 +360,25 @@ function txLoad(index) {
   txLast = null;
   txPlayed = [];
   tx.back.disabled = tx.fwd.disabled = true;
-  txBusy = false;
+  txBusy = true;
   txClearSelection();
   txFlip = sideToMove(txFen) === "black";
-  tx.hint.disabled = tx.solve.disabled = false;
+  tx.hint.disabled = tx.solve.disabled = true;
   tx.next.disabled = true;
-  tx.status.textContent = `Puzzle ${index + 1} of ${txList.length}, rated ${puzzle.rating}. ${txFlip ? "Black" : "White"} to move.`;
-  txRender();
+  const request = ++txLoadId;
+  const start = () => {
+    if (request !== txLoadId) return;
+    txLast = puzzle.setup ? uciToSquares(puzzle.setup) : null;
+    txBusy = false;
+    tx.hint.disabled = tx.solve.disabled = false;
+    tx.status.textContent = `Puzzle ${index + 1} of ${txList.length}, rated ${puzzle.rating}. ${txFlip ? "Black" : "White"} to move.`;
+    txRender();
+  };
+  // misses saved by older builds have no setup move
+  if (!puzzle.setup) return start();
+  tx.status.textContent = "Opponent to move…";
+  renderChessBoard(tx.board, puzzle.start, { flipped: txFlip });
+  setTimeout(start, 600);
 }
 
 tx.form.addEventListener("submit", async (e) => {
