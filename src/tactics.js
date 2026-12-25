@@ -66,17 +66,39 @@ function txTrain(name, label) {
   tx.form.requestSubmit(tx.form.querySelector('button[type="submit"]'));
 }
 
+const txThemeLabel = (name) => name.replace(/([a-z])([A-Z0-9])/g, "$1 $2").toLowerCase();
+
 function txThemeButton([name, stats]) {
-  const label = name.replace(/([a-z])([A-Z0-9])/g, "$1 $2").toLowerCase();
+  const label = txThemeLabel(name);
   const button = document.createElement("button");
   button.type = "button";
   button.className = "small";
   button.textContent = `${label} ${txPerformance(stats)} (${stats[0]}/${stats[1]})`;
-  button.addEventListener("click", () => {
+  button.addEventListener("click", () => txTrain(name, label));
+  return button;
+}
+
+// bars grow from the middle, which is your overall performance
+function txThemeRow([name, stats], overall, widest) {
+  const label = txThemeLabel(name), gap = txPerformance(stats) - overall;
+  const row = document.createElement("button");
+  row.type = "button";
+  row.className = "themeRow";
+  row.title = `performance ${txPerformance(stats)}, solved ${stats[0]} of ${stats[1]}`;
+  const [text, track, value] = [0, 1, 2].map(() => document.createElement("span"));
+  text.textContent = label;
+  track.className = "themeTrack";
+  const bar = document.createElement("i");
+  bar.className = gap < 0 ? "weak" : "strong";
+  bar.style.width = `${Math.abs(gap) / widest * 50}%`;
+  track.append(bar);
+  value.textContent = `${gap > 0 ? "+" : "−"}${Math.abs(gap)} (${stats[0]}/${stats[1]})`;
+  row.append(text, track, value);
+  row.addEventListener("click", () => {
     txShowTab("puzzles");
     txTrain(name, label);
   });
-  return button;
+  return row;
 }
 
 function txThemeSummary() {
@@ -99,7 +121,7 @@ function txShowWeak() {
     .replaceChildren(...(weak.length ? ["Weakest themes: "] : []), ...weak.map(txThemeButton));
 }
 
-const dash = Object.fromEntries(["played", "solved", "performance", "readout", "chart", "weak", "strong"]
+const dash = Object.fromEntries(["played", "solved", "performance", "readout", "chart", "themes"]
   .map((n) => [n, document.getElementById("dash-" + n)]));
 
 function txDrawRating() {
@@ -148,9 +170,11 @@ function txShowDashboard() {
   dash.played.textContent = tries;
   dash.solved.textContent = tries ? `${Math.round(solved / tries * 100)}%` : "–";
   dash.performance.textContent = tries ? overall : "–";
-  for (const [box, themes] of [[dash.weak, weak], [dash.strong, strong]]) {
-    box.replaceChildren(...(themes.length ? themes.map(txThemeButton) : ["None yet."]));
-  }
+  const themes = weak.concat(strong.slice().reverse());
+  const widest = Math.max(...themes.map(([, stats]) => Math.abs(txPerformance(stats) - overall)));
+  dash.themes.replaceChildren(...(themes.length
+    ? themes.map((theme) => txThemeRow(theme, overall, widest))
+    : ["None yet."]));
   txDrawRating();
 }
 

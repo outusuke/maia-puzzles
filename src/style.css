@@ -72,7 +72,14 @@ main { height: 100%; overflow: hidden; }
 .dashStats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .dashStats .panel { text-align: center; color: var(--muted); font-size: 12px; }
 .dashStats strong { display: block; color: var(--text); font-size: 24px; }
-.themeList { display: flex; flex-wrap: wrap; gap: 8px; }
+.themeRow { display: grid; grid-template-columns: 8.5em 1fr 7em; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; font-size: 13px; text-align: left; cursor: pointer; }
+.themeRow:hover { background: var(--panel-bg-2); }
+.themeRow > span:last-child { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.themeTrack { position: relative; height: 14px; }
+.themeTrack::before { content: ""; position: absolute; left: 50%; top: -9px; bottom: -9px; width: 1px; background: var(--muted); opacity: 0.5; }
+.themeTrack i { position: absolute; top: 0; bottom: 0; }
+.themeTrack .weak { right: 50%; background: #e66767; border-radius: 4px 0 0 4px; }
+.themeTrack .strong { left: 50%; background: #3987e5; border-radius: 0 4px 4px 0; }
 
 .boardCol { position: relative; width: calc(var(--cell) * 8); display: flex; flex-direction: column; gap: var(--col-gap); }
 
