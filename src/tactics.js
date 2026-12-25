@@ -36,6 +36,29 @@ async function txModelId() {
   return txModel;
 }
 
+let txScore = { r: 1500, rd: 500, vol: 0.09, seen: [] };
+try { txScore = JSON.parse(localStorage.getItem("puzzleScore")) || txScore; } catch {}
+let txAided = false;
+
+function txShowScore(change) {
+  const sign = change > 0 ? "+" : "";
+  document.getElementById("tacticsScore").textContent =
+    `Your puzzle rating: ${Math.round(txScore.r)}${txScore.rd > 110 ? "?" : ""}` +
+    (change === undefined ? "" : ` (${sign}${change})`);
+}
+txShowScore();
+
+// retries after a miss or hint never re-rate
+function txRate(won) {
+  const { id, rating } = txList[txIndex];
+  if (txScore.seen.includes(id)) return;
+  const before = Math.round(txScore.r);
+  if (!txAided) Object.assign(txScore, glicko(txScore, rating, won ? 1 : 0));
+  txScore.seen = txScore.seen.concat(id).slice(-5000);
+  try { localStorage.setItem("puzzleScore", JSON.stringify(txScore)); } catch {}
+  txShowScore(txAided ? undefined : Math.round(txScore.r) - before);
+}
+
 function txSetPath(path) {
   txPath = path;
   tx.pick.textContent = path.split(/[\\/]/).pop() || "Choose file";
@@ -45,6 +68,7 @@ function txSetPath(path) {
 try { txSetPath(localStorage.getItem("puzzlePath") || ""); } catch {}
 
 function txRender() {
+  if (!txBusy && (tx.sf.checked || tx.maia.checked)) txAided = true;
   const key = [txFen, tx.sf.checked, tx.maia.checked, tx.rating.value].join("|");
   if (key !== txShown) txAnalyse(key);
   renderChessBoard(tx.board, txFen, {
@@ -157,13 +181,17 @@ async function txAttempt(from, to) {
   // any mate counts, as on Lichess
   const mate = move.san.endsWith("#");
   if (move.uci !== puzzle.ucis[txStep] && !mate) {
+    txRate(false);
     tx.status.textContent = "Not quite. Try again.";
     return txRender();
   }
   txFen = move.fen;
   txPlayed = puzzle.ucis.slice(0, txStep).concat(move.uci);
   txLast = uciToSquares(move.uci);
-  if (mate || txStep + 1 >= puzzle.ucis.length) return txDone("Solved!");
+  if (mate || txStep + 1 >= puzzle.ucis.length) {
+    txRate(true);
+    return txDone("Solved!");
+  }
   txBusy = true;
   txRender();
   await new Promise((r) => setTimeout(r, 350));
@@ -191,6 +219,8 @@ function txLoad(index) {
   const puzzle = txList[index];
   txIndex = index;
   txStep = 0;
+  txAided = false;
+  txShowScore();
   txFen = puzzle.fen;
   txLast = null;
   txPlayed = [];
@@ -235,10 +265,14 @@ tx.pick.addEventListener("click", async () => {
   tx.status.textContent = "Press Load puzzles.";
 });
 tx.hint.addEventListener("click", () => {
+  txRate(false);
   txClearSelection();
   txClick(uciToSquares(txList[txIndex].ucis[txStep])[0]);
 });
-tx.solve.addEventListener("click", () => txDone("Solution:"));
+tx.solve.addEventListener("click", () => {
+  txRate(false);
+  txDone("Solution:");
+});
 tx.next.addEventListener("click", () => txLoad(txIndex + 1));
 tx.back.addEventListener("click", () => txSeek(txPlayed.length - 1));
 tx.fwd.addEventListener("click", () => txSeek(txPlayed.length + 1));
