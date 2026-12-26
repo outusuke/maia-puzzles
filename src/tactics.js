@@ -9,6 +9,8 @@ let txPlayed = [], txShown = null, txArrows = { sf: [], maia: [] };
 
 let txPath = "";
 let txWrong = null;
+let txWant = {};
+try { txWant = JSON.parse(localStorage.getItem("puzzleEngines")) || {}; } catch {}
 
 for (let r = 600; r <= 2600; r += 100) tx.rating.add(new Option(`Maia ${r}`, r));
 tx.rating.value = prefs?.hiRating || "1500";
@@ -335,15 +337,20 @@ function txAnalyse(key) {
   if (tx.maia.checked) txMaia(startFen, ucis, stale);
 }
 
+function txEngineRow(name, ...cells) {
+  const row = document.createElement("div");
+  row.className = name;
+  row.append(...cells.map(([tag, text]) => Object.assign(document.createElement(tag), { textContent: text })));
+  return row;
+}
+
 async function txStockfish(fen, stale) {
   try {
     const lines = await invoke("engine_lines", { fen, depth: 14, multipv: 3 });
     if (stale()) return;
     tx.sfout.textContent = lines.length ? "" : "No moves to analyze.";
     for (const line of lines) {
-      const row = document.createElement("div");
-      row.textContent = `${formatEngineEval(line)}  ${line.sans.slice(0, 6).join(" ")}`;
-      tx.sfout.appendChild(row);
+      tx.sfout.append(txEngineRow("sfRow", ["b", formatEngineEval(line)], ["span", line.sans.slice(0, 6).join(" ")]));
     }
     const best = lines[0]?.ucis.length && uciToSquares(lines[0].ucis[0]);
     txArrows.sf = best ? [{ from: best[0], to: best[1], brush: "blue" }] : [];
@@ -359,9 +366,12 @@ async function txMaia(startFen, ucis, stale) {
     const rating = Number(tx.rating.value);
     const data = await invoke("human_moves", { startFen, ucis, played: null, ratings: [rating], rating });
     if (stale()) return;
-    tx.maiaout.textContent = data.moves.length
-      ? data.moves.slice(0, 4).map((m) => `${m.san} ${hiPct(m.prob)}`).join(" · ")
-      : "No moves to analyze.";
+    tx.maiaout.textContent = data.moves.length ? "" : "No moves to analyze.";
+    for (const m of data.moves.slice(0, 4)) {
+      const row = txEngineRow("maiaRow", ["b", m.san], ["i", ""], ["span", hiPct(m.prob)]);
+      row.style.setProperty("--p", m.prob);
+      tx.maiaout.append(row);
+    }
     txArrows.maia = hiArrowsFrom(data);
     txRender();
   } catch (err) {
@@ -488,7 +498,7 @@ async function txMaiaNote(puzzle) {
 function txLockEngines(locked) {
   for (const box of [tx.sf, tx.maia]) {
     box.disabled = locked;
-    if (locked) box.checked = false;
+    box.checked = !locked && !!txWant[box.id];
   }
   if (!locked) return;
   txArrows = { sf: [], maia: [] };
@@ -509,7 +519,7 @@ function txDone(text) {
 
 function txAutoNext() {
   const list = txList, index = txIndex, played = txPlayed.length;
-  if (!tx.auto.checked || index + 1 >= list.length) return;
+  if (!tx.auto.checked || tx.sf.checked || tx.maia.checked || index + 1 >= list.length) return;
   setTimeout(() => {
     // stay put if the player moved on or is reviewing the moves
     if (txList === list && txIndex === index && txPlayed.length === played) txLoad(index + 1);
@@ -606,5 +616,11 @@ txShowRedo();
 tx.next.addEventListener("click", () => txLoad(txIndex + 1));
 tx.back.addEventListener("click", () => txSeek(txPlayed.length - 1));
 tx.fwd.addEventListener("click", () => txSeek(txPlayed.length + 1));
+for (const box of [tx.sf, tx.maia]) {
+  box.addEventListener("change", () => {
+    txWant[box.id] = box.checked;
+    try { localStorage.setItem("puzzleEngines", JSON.stringify(txWant)); } catch {}
+  });
+}
 for (const el of [tx.sf, tx.maia, tx.rating]) el.addEventListener("change", txRender);
 txRender();

@@ -309,7 +309,6 @@ body.is-dragging, body.is-dragging * {
   z-index: 5;
   overflow: visible;
 }
-.keyDot { display: inline-block; width: 16px; height: 5px; border-radius: 3px; margin-right: 8px; vertical-align: middle; }
 
 /* Human insights */
 

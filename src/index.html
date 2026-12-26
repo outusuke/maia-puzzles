@@ -150,6 +150,23 @@
           </div>
           <button type="submit" class="primary">Load puzzles</button>
         </form>
+        <div class="panel analysis">
+          <h2>Analysis</h2>
+          <p class="hint lockNote">Unlocks when you solve the puzzle or view the solution.</p>
+          <div class="engine" style="--eng:#3b6ef2">
+            <div class="engHead">
+              <label class="engTitle"><input type="checkbox" role="switch" id="tacticsSf" autocomplete="off" disabled>Stockfish</label>
+            </div>
+            <div id="tacticsSfOut" class="engOut" aria-live="polite"></div>
+          </div>
+          <div class="engine" style="--eng:#9b4fd8">
+            <div class="engHead">
+              <label class="engTitle"><input type="checkbox" role="switch" id="tacticsMaia" autocomplete="off" disabled>Maia</label>
+              <select id="tacticsRating" aria-label="Maia rating"></select>
+            </div>
+            <div id="tacticsMaiaOut" class="engOut" aria-live="polite"></div>
+          </div>
+        </div>
         <div class="panel">
           <p id="tacticsScore" aria-live="polite"></p>
           <svg id="tacticsGraph" viewBox="0 0 100 30" preserveAspectRatio="none" width="100%" height="48" role="img" aria-label="rating history" style="color: var(--accent)">
@@ -161,19 +178,6 @@
           <div class="actions">
             <button type="button" class="small" id="tacticsRedo" disabled>Redo missed</button>
           </div>
-        </div>
-        <div class="panel">
-          <div class="engHead">
-            <label class="engTitle"><input type="checkbox" id="tacticsSf" autocomplete="off" disabled> <i class="keyDot" style="background:#3b6ef2"></i>Stockfish</label>
-          </div>
-          <div id="tacticsSfOut" class="hint" aria-live="polite"></div>
-        </div>
-        <div class="panel">
-          <div class="engHead">
-            <label class="engTitle"><input type="checkbox" id="tacticsMaia" autocomplete="off" disabled> <i class="keyDot" style="background:#9b4fd8"></i>Maia</label>
-            <select id="tacticsRating" aria-label="Maia rating"></select>
-          </div>
-          <div id="tacticsMaiaOut" class="hint" aria-live="polite"></div>
         </div>
         <button type="button" class="small aboutOpen">Settings</button>
       </aside>
