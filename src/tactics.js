@@ -9,6 +9,8 @@ let txPlayed = [], txShown = null, txArrows = { sf: [], maia: [] };
 
 let txPath = "";
 let txWrong = null, txMiss = null;
+// txFree unlocks the board once a puzzle is over; txLine is what the arrows step through
+let txFree = false, txLine = null, txBranched = false, txDoneStatus = [];
 let txWant = {};
 try { txWant = JSON.parse(localStorage.getItem("puzzleEngines")) || {}; } catch {}
 
@@ -301,13 +303,13 @@ function txRender() {
   const key = [txFen, tx.sf.checked, tx.maia.checked, tx.rating.value].join("|");
   if (key !== txShown) txAnalyse(key);
   renderChessBoard(tx.board, txFen, {
-    interactive: !txBusy,
+    interactive: !txBusy || txFree,
     flipped: txFlip,
     lastMove: txLast,
     selected: txSelected,
     legalTargets: txTargets,
     arrows: txArrows.sf.concat(txArrows.maia, txFen === txMiss?.after ? txMiss.arrows : []),
-    canDrag: (piece) => !txBusy && isPieceOfColor(piece, sideToMove(txFen)),
+    canDrag: (piece) => (!txBusy || txFree) && isPieceOfColor(piece, sideToMove(txFen)),
     onGrab: txClick,
     onSquareClick: txClick,
     onDeselect: () => { txClearSelection(); txRender(); },
@@ -381,12 +383,14 @@ async function txMaia(startFen, ucis, stale) {
 
 function txSeek(count) {
   const puzzle = txList[txIndex];
-  txPlayed = puzzle.ucis.slice(0, count);
-  txFen = count ? puzzle.fens[count - 1] : puzzle.fen;
-  const last = count ? puzzle.ucis[count - 1] : puzzle.setup;
+  const line = txLine || puzzle;
+  txPlayed = line.ucis.slice(0, count);
+  txFen = count ? line.fens[count - 1] : puzzle.fen;
+  const last = count ? line.ucis[count - 1] : puzzle.setup;
   txLast = last ? uciToSquares(last) : null;
   tx.back.disabled = count === 0;
-  tx.fwd.disabled = count === puzzle.ucis.length;
+  tx.fwd.disabled = count === line.ucis.length;
+  txClearSelection();
   txRender();
 }
 
@@ -415,7 +419,7 @@ function txSay(text, mood = "") {
 function txClearSelection() { txSelected = txWrong = null; txTargets = []; }
 
 async function txClick(sq) {
-  if (txBusy) return;
+  if (txBusy && !txFree) return;
   if (txSelected && txTargets.includes(sq)) {
     const from = txSelected;
     txClearSelection();
@@ -437,6 +441,20 @@ async function txClick(sq) {
   txRender();
 }
 
+function txExplore(move) {
+  const count = txPlayed.length;
+  txPlayed = txPlayed.concat(move.uci);
+  txLine = { ucis: txPlayed.slice(), fens: (txLine || txList[txIndex]).fens.slice(0, count).concat(move.fen) };
+  txBranched = true;
+  txFen = move.fen;
+  txLast = uciToSquares(move.uci);
+  tx.back.disabled = false;
+  tx.fwd.disabled = true;
+  tx.solve.disabled = false;
+  txSay("Trying your own moves. Press Solution to go back.");
+  txRender();
+}
+
 async function txAttempt(from, to) {
   const puzzle = txList[txIndex], fen = txFen;
   let promotion = null;
@@ -444,7 +462,8 @@ async function txAttempt(from, to) {
     promotion = await askPromotion(tx.promo, sideToMove(fen)[0]);
   }
   const move = await invoke("scratch_try_move", { fen, from, to, promotion }).catch(() => null);
-  if (!move || txBusy || txFen !== fen || txList[txIndex] !== puzzle) return txRender();
+  if (!move || (txBusy && !txFree) || txFen !== fen || txList[txIndex] !== puzzle) return txRender();
+  if (txFree) return txExplore(move);
   // any mate counts, as on Lichess
   const mate = move.san.endsWith("#");
   if (move.uci !== puzzle.ucis[txStep] && !mate) {
@@ -560,6 +579,9 @@ async function txExplain(miss) {
 txWhy.show.addEventListener("click", () => {
   const { puzzle, step, uci, after } = txMiss;
   txPlayed = puzzle.ucis.slice(0, step).concat(uci);
+  txLine = { ucis: txPlayed.slice(), fens: puzzle.fens.slice(0, step).concat(after) };
+  txBranched = true;
+  tx.solve.disabled = false;
   txFen = after;
   txLast = uciToSquares(uci);
   tx.back.disabled = tx.fwd.disabled = false;
@@ -571,6 +593,10 @@ function txDone(text) {
   txLockEngines(false);
   txMaiaNote(txList[txIndex]);
   txBusy = true;
+  txFree = true;
+  txLine = null;
+  txBranched = false;
+  txDoneStatus = [`${text} ${txList[txIndex].sans.join(" ")}`, text === "Solved!" ? "good" : ""];
   txWrong = null;
   if (txMiss) txExplain(txMiss);
   tx.hint.disabled = tx.solve.disabled = true;
@@ -586,7 +612,7 @@ function txAutoNext() {
   if (!tx.auto.checked || tx.sf.checked || tx.maia.checked || txMiss || index + 1 >= list.length) return;
   setTimeout(() => {
     // stay put if the player moved on or is reviewing the moves
-    if (txList === list && txIndex === index && txPlayed.length === played) txLoad(index + 1);
+    if (txList === list && txIndex === index && txPlayed.length === played && !txBranched && !txSelected) txLoad(index + 1);
   }, 1200);
 }
 
@@ -598,6 +624,8 @@ function txLoad(index) {
   txResolved = false;
   txMiss = null;
   txWhy.panel.hidden = true;
+  txFree = txBranched = false;
+  txLine = null;
   txLockEngines(true);
   txShowScore();
   txFen = puzzle.fen;
@@ -664,6 +692,13 @@ tx.hint.addEventListener("click", () => {
   txClick(uciToSquares(txList[txIndex].ucis[txStep])[0]);
 });
 tx.solve.addEventListener("click", () => {
+  if (txFree) {
+    txLine = null;
+    txBranched = false;
+    tx.solve.disabled = true;
+    txSay(...txDoneStatus);
+    return txSeek(txList[txIndex].ucis.length);
+  }
   txRate(false);
   txDone("Solution:");
 });
