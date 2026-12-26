@@ -7,6 +7,10 @@ on:
         description: "Models to bundle into the APK (space-separated ids, must exist in the models release; blank uses the MODELS file)"
       tag:
         description: "Release tag to attach the build to (blank just builds)"
+      draft:
+        description: "Create the release as a draft (needs a tag)"
+        type: boolean
+        default: false
       skip_tests:
         description: "Skip the maia-core tests"
         type: boolean
@@ -15,8 +19,39 @@ on:
     types: [published]
 
 jobs:
+  preflight:
+    name: Check signing secrets
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Require the keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          missing=0
+          for name in KEYSTORE_B64 KEYSTORE_PASSWORD KEY_ALIAS; do
+            if [ -z "${!name}" ]; then echo "::error::secret for $name is empty"; missing=1; fi
+          done
+          exit $missing
+
+      - name: Check the draft request
+        if: ${{ inputs.draft }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          [ -n "$TAG" ] || { echo "::error::a draft release needs a tag"; exit 1; }
+          # attaching as a draft would unpublish a live release
+          if [ "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft -q .isDraft 2>/dev/null)" = false ]; then
+            echo "::error::$TAG is already published"; exit 1
+          fi
+
   maia-core:
     name: maia-core tests
+    needs: preflight
     if: ${{ !inputs.skip_tests }}
     runs-on: ubuntu-latest
     steps:
@@ -29,8 +64,8 @@ jobs:
 
   apk:
     name: Build APK (arm64)
-    needs: maia-core
-    if: ${{ !cancelled() && needs.maia-core.result != 'failure' }}
+    needs: [preflight, maia-core]
+    if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.maia-core.result != 'failure' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -113,27 +148,20 @@ jobs:
       - name: Build release APK
         run: cargo tauri android build --apk --target aarch64
 
-      # unsigned APKs won't install; without secrets this uses a throwaway key (updates across keys are refused)
       - name: Sign APK
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           UNSIGNED=$(find src-tauri/gen/android -name '*-unsigned.apk' | head -n1)
           echo "unsigned: $UNSIGNED"
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > release.jks
-            PASS="$KEYSTORE_PASSWORD"; ALIAS="$KEY_ALIAS"
-          else
-            PASS=android-test-key; ALIAS=test
-            keytool -genkeypair -keystore release.jks -storepass "$PASS" -keypass "$PASS" -alias "$ALIAS" \
-              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Maia Puzzles test"
-          fi
+          echo "$KEYSTORE_B64" | base64 -d > release.jks
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)
-          "$APKSIGNER" sign --ks release.jks --ks-pass "pass:$PASS" --key-pass "pass:$PASS" --ks-key-alias "$ALIAS" \
-            --out maia-puzzles-arm64.apk "$UNSIGNED"
-          "$APKSIGNER" verify maia-puzzles-arm64.apk
+          "$APKSIGNER" sign --ks release.jks --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --ks-key-alias "$KEY_ALIAS" --out maia-puzzles-arm64.apk "$UNSIGNED"
+          "$APKSIGNER" verify --print-certs maia-puzzles-arm64.apk
           rm -f release.jks
 
       - name: Check the libraries and uncompressed models made it into the APK
@@ -154,3 +182,4 @@ jobs:
         with:
           tag_name: ${{ github.event.release.tag_name || inputs.tag }}
           files: maia-puzzles-arm64.apk
+          draft: ${{ inputs.draft && 'true' || '' }}
