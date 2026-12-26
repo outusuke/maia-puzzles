@@ -335,8 +335,8 @@ function txAnalyse(key) {
   tx.maiaout.textContent = tx.maia.checked ? "Thinking…" : "";
   const fen = txFen, [startFen, ucis] = txHistory(txList[txIndex], txPlayed.slice());
   const stale = () => key !== txShown;
-  if (tx.sf.checked) txStockfish(fen, stale);
-  if (tx.maia.checked) txMaia(startFen, ucis, stale);
+  if (tx.sf.checked) txRunStockfish(fen, stale);
+  if (tx.maia.checked) txRunMaia(startFen, ucis, stale);
 }
 
 function txEngineRow(name, ...cells) {
@@ -345,6 +345,25 @@ function txEngineRow(name, ...cells) {
   row.append(...cells.map(([tag, text]) => Object.assign(document.createElement(tag), { textContent: text })));
   return row;
 }
+
+// the engines answer one request at a time, so only the newest position is kept waiting
+function txLatestOnly(run) {
+  let busy = false, next = null;
+  return async (...args) => {
+    next = args;
+    if (busy) return;
+    busy = true;
+    while (next) {
+      const latest = next;
+      next = null;
+      await run(...latest);
+    }
+    busy = false;
+  };
+}
+
+const txRunStockfish = txLatestOnly(txStockfish);
+const txRunMaia = txLatestOnly(txMaia);
 
 async function txStockfish(fen, stale) {
   try {
