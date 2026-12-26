@@ -8,6 +8,7 @@ let txSelected = null, txTargets = [], txFlip = false, txBusy = true;
 let txPlayed = [], txShown = null, txArrows = { sf: [], maia: [] };
 
 let txPath = "";
+let txWrong = null;
 
 for (let r = 600; r <= 2600; r += 100) tx.rating.add(new Option(`Maia ${r}`, r));
 tx.rating.value = prefs?.hiRating || "1500";
@@ -179,7 +180,7 @@ function txShowDashboard() {
   const widest = Math.max(...themes.map(([, stats]) => Math.abs(txGap(stats, overall))));
   dash.themes.replaceChildren(...(themes.length
     ? themes.map((theme) => txThemeRow(theme, overall, widest))
-    : ["None yet."]));
+    : [`Themes show up after ${MIN_TRIES} rated tries of the same one.`]));
   txDrawRating();
 }
 
@@ -189,7 +190,8 @@ function txShowTab(name) {
     panel.classList.toggle("active", panel.id === name + "Tab");
   }
   for (const button of document.querySelectorAll(".tabs button")) {
-    button.toggleAttribute("aria-current", button.dataset.tab === name);
+    if (button.dataset.tab === name) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
   }
   // drawn once visible, so the graph can measure its width
   if (name === "dashboard") txShowDashboard();
@@ -313,6 +315,7 @@ function txRender() {
       txAttempt(from, to);
     },
   });
+  tx.board.querySelector(`.square[data-square="${txWrong}"]`)?.classList.add("wrong");
 }
 
 // misses saved by older builds have no setup move
@@ -377,7 +380,29 @@ function txSeek(count) {
   txRender();
 }
 
-function txClearSelection() { txSelected = null; txTargets = []; }
+function txFold(folded) {
+  tx.form.classList.toggle("folded", folded);
+  document.getElementById("tacticsFold").setAttribute("aria-expanded", String(!folded));
+}
+
+document.getElementById("tacticsFold").addEventListener("click", () => txFold(!tx.form.classList.contains("folded")));
+
+const KEYS = { ArrowLeft: tx.back, ArrowRight: tx.fwd, h: tx.hint, n: tx.next };
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input, select")) return;
+  if (document.body.dataset.tab !== "puzzles" || aboutOverlay.classList.contains("show")) return;
+  const button = KEYS[e.key.length > 1 ? e.key : e.key.toLowerCase()];
+  if (!button) return;
+  e.preventDefault();
+  button.click();
+});
+
+function txSay(text, mood = "") {
+  tx.status.textContent = text;
+  tx.status.dataset.mood = mood;
+}
+
+function txClearSelection() { txSelected = txWrong = null; txTargets = []; }
 
 async function txClick(sq) {
   if (txBusy) return;
@@ -414,7 +439,8 @@ async function txAttempt(from, to) {
   const mate = move.san.endsWith("#");
   if (move.uci !== puzzle.ucis[txStep] && !mate) {
     txRate(false);
-    tx.status.textContent = "Not quite. Try again.";
+    txSay("Not quite. Try again.", "bad");
+    txWrong = to;
     return txRender();
   }
   txFen = move.fen;
@@ -434,7 +460,7 @@ async function txAttempt(from, to) {
   txLast = uciToSquares(puzzle.ucis[txStep + 1]);
   txStep += 2;
   txBusy = false;
-  tx.status.textContent = "Good. Keep going.";
+  txSay("Good. Keep going.", "good");
   txRender();
 }
 
@@ -475,7 +501,7 @@ function txDone(text) {
   txBusy = true;
   tx.hint.disabled = tx.solve.disabled = true;
   tx.next.disabled = txIndex + 1 >= txList.length;
-  tx.status.textContent = `${text} ${txList[txIndex].sans.join(" ")}`;
+  txSay(`${text} ${txList[txIndex].sans.join(" ")}`, text === "Solved!" ? "good" : "");
   tx.back.disabled = txPlayed.length === 0;
   tx.fwd.disabled = txPlayed.length >= txList[txIndex].ucis.length;
   txRender();
@@ -513,12 +539,12 @@ function txLoad(index) {
     txLast = puzzle.setup ? uciToSquares(puzzle.setup) : null;
     txBusy = false;
     tx.hint.disabled = tx.solve.disabled = false;
-    tx.status.textContent = `Puzzle ${index + 1} of ${txList.length}, rated ${puzzle.rating}. ${txFlip ? "Black" : "White"} to move.`;
+    txSay(`Puzzle ${index + 1} of ${txList.length}, rated ${puzzle.rating}. ${txFlip ? "Black" : "White"} to move.`);
     txRender();
   };
   // misses saved by older builds have no setup move
   if (!puzzle.setup) return start();
-  tx.status.textContent = "Opponent to move…";
+  txSay("Opponent to move…");
   renderChessBoard(tx.board, puzzle.start, { flipped: txFlip });
   setTimeout(start, 600);
 }
@@ -526,10 +552,10 @@ function txLoad(index) {
 tx.form.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!txPath) {
-    tx.status.textContent = "Choose a puzzle file first.";
+    txSay("Choose a puzzle file first.");
     return;
   }
-  tx.status.textContent = "Searching… The first load converts the file and can take a few minutes.";
+  txSay("Searching… The first load converts the file and can take a few minutes.");
   e.submitter.disabled = true;
   const [min, max] = txBounds();
   try {
@@ -539,12 +565,13 @@ tx.form.addEventListener("submit", async (e) => {
     if (found.length) {
       txRedo = false;
       txList = found;
+      txFold(true);
       txLoad(0);
     } else {
-      tx.status.textContent = "No puzzles match. Widen the rating range.";
+      txSay("No puzzles match. Widen the rating range.");
     }
   } catch (err) {
-    tx.status.textContent = String(err);
+    txSay(String(err));
   }
   e.submitter.disabled = false;
 });
@@ -553,7 +580,7 @@ tx.pick.addEventListener("click", async () => {
   if (!path) return;
   txSetPath(path);
   try { localStorage.setItem("puzzlePath", path); } catch {}
-  tx.status.textContent = "Press Load puzzles.";
+  txSay("Press Load puzzles.");
 });
 tx.hint.addEventListener("click", () => {
   txRate(false);

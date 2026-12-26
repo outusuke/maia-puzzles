@@ -18,19 +18,29 @@
     <main>
     <div class="tabPanel active" id="puzzlesTab">
       <section class="boardCol">
-        <div class="boardFrame"><div id="tacticsBoard" aria-label="puzzle board"></div></div>
-        <div id="tacticsPromo" class="hidden">
-          <div class="promo-inner">
-            <button data-piece="q" class="promo-btn"><img class="promo-img" alt="queen" /></button>
-            <button data-piece="r" class="promo-btn"><img class="promo-img" alt="rook" /></button>
-            <button data-piece="b" class="promo-btn"><img class="promo-img" alt="bishop" /></button>
-            <button data-piece="n" class="promo-btn"><img class="promo-img" alt="knight" /></button>
+        <p id="tacticsStatus" role="status">Choose a puzzle file to start.</p>
+        <div class="boardFrame">
+          <div id="tacticsBoard" aria-label="puzzle board"></div>
+          <div id="tacticsPromo" class="hidden">
+            <div class="promo-inner">
+              <button data-piece="q" class="promo-btn"><img class="promo-img" alt="queen" /></button>
+              <button data-piece="r" class="promo-btn"><img class="promo-img" alt="rook" /></button>
+              <button data-piece="b" class="promo-btn"><img class="promo-img" alt="bishop" /></button>
+              <button data-piece="n" class="promo-btn"><img class="promo-img" alt="knight" /></button>
+            </div>
           </div>
+        </div>
+        <div class="dock">
+          <button type="button" class="small step" id="tacticsBack" title="Shortcut: Left arrow" disabled aria-label="previous move">◀</button>
+          <button type="button" class="small step" id="tacticsFwd" title="Shortcut: Right arrow" disabled aria-label="next move">▶</button>
+          <button type="button" class="small" id="tacticsHint" title="Shortcut: H key" disabled>Hint</button>
+          <button type="button" class="small" id="tacticsSolve" disabled>Solution</button>
+          <button type="button" class="small" id="tacticsNext" title="Shortcut: N key" disabled>Next</button>
         </div>
       </section>
       <aside class="side">
         <form class="panel" id="tacticsForm">
-          <h2>Puzzles</h2>
+          <h2><button type="button" id="tacticsFold" aria-expanded="true">Puzzles</button></h2>
           <div class="inlineRow"><label for="tacticsPick">Puzzle file</label><button type="button" class="small" id="tacticsPick">Choose file</button></div>
           <div class="inlineRow"><label for="tacticsLevel">Difficulty</label>
             <select id="tacticsLevel">
@@ -147,16 +157,8 @@
           </svg>
           <div id="tacticsWeak"></div>
           <p id="tacticsNote" aria-live="polite"></p>
-          <p id="tacticsStatus" role="status">Choose a puzzle file to start.</p>
-          <div class="actions">
-            <button type="button" class="small" id="tacticsBack" disabled aria-label="previous move">◀</button>
-            <button type="button" class="small" id="tacticsFwd" disabled aria-label="next move">▶</button>
-          </div>
           <label><input type="checkbox" id="tacticsAuto" checked> Auto-next after a solve</label>
           <div class="actions">
-            <button type="button" class="small" id="tacticsHint" disabled>Hint</button>
-            <button type="button" class="small" id="tacticsSolve" disabled>Show solution</button>
-            <button type="button" class="small" id="tacticsNext" disabled>Next puzzle</button>
             <button type="button" class="small" id="tacticsRedo" disabled>Redo missed</button>
           </div>
         </div>

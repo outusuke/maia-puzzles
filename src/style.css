@@ -22,11 +22,10 @@
   --pad: 16px;
   --side-w: clamp(280px, 30vw, 360px);
   --status-h: 32px;
-  --strip-h: 26px;
   --dock-h: 48px;
   --col-gap: 4px;
   --vh: 100vh;
-  --stack-h: calc(var(--status-h) + 2 * var(--strip-h) + var(--dock-h) + 4 * var(--col-gap));
+  --stack-h: calc(var(--status-h) + var(--dock-h) + 2 * var(--col-gap));
   --cell: clamp(30px, min(
     calc((var(--vh) - var(--stack-h) - 2 * var(--pad)) / 8),
     calc((100vw - var(--rail-w) - var(--side-w) - var(--gap) - 2 * var(--pad)) / 8)
@@ -346,7 +345,6 @@ body.is-dragging, body.is-dragging * {
   :root {
     --pad: 0px;
     --tabbar-h: 52px;
-    --strip-h: 24px;
     --cell: clamp(32px, min(
       calc(100vw / 8),
       calc((var(--vh) - var(--tabbar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--stack-h) - 160px) / 8)
@@ -362,7 +360,7 @@ body.is-dragging, body.is-dragging * {
 
 /* Short windows (phones on their side): drop the player strips so the board keeps its size. */
 @media (max-height: 520px) {
-  :root { --pad: 8px; --gap: 12px; --status-h: 20px; --strip-h: 0px; --dock-h: 44px; --side-w: clamp(240px, 36vw, 340px); }
+  :root { --pad: 8px; --gap: 12px; --dock-h: 44px; --side-w: clamp(240px, 36vw, 340px); }
 }
 #tacticsForm { display: flex; flex-direction: column; gap: 10px; }
 #tacticsForm label { width: 6em; flex: none; }

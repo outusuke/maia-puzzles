@@ -1,5 +1,5 @@
 /* UX layer: presets, status mood, board overlays, stepper, shortcuts. Uses theme variables so both themes work. */
-:root { --status-h: 36px; }
+:root { --status-h: 40px; }
 
 /* ---- status line: readable, with a clear "whose turn" signal ---- */
 
@@ -11,6 +11,15 @@
 
 /* ---- board overlays (start prompt, game result, review empty state) ---- */
 .boardFrame { position: relative; }
+#tacticsStatus {
+  height: var(--status-h); margin: 0; padding: 0 8px; overflow-y: auto;
+  display: flex; align-items: safe center; font-size: 14px; line-height: 1.3; font-weight: 600;
+}
+#tacticsStatus[data-mood="good"] { color: #7fcf8a; }
+#tacticsStatus[data-mood="bad"] { color: var(--danger); }
+.dock { display: flex; gap: 6px; height: var(--dock-h); align-items: center; }
+.dock button { flex: 1; min-width: 0; min-height: 40px; padding: 0 6px; white-space: nowrap; }
+.dock .step { flex: 0 0 44px; }
 
 /* ---- review stepper ---- */
 
@@ -58,7 +67,7 @@ kbd {
 
 @media (min-width: 760px) {
   :root[data-theme="minimal"] {
-    --rail-w: 0px; --head-h: 64px; --strip-h: 46px;
+    --rail-w: 0px; --head-h: 64px;
     --cell: clamp(30px, min(
       calc((var(--vh) - var(--head-h) - var(--stack-h) - 2 * var(--pad)) / 8),
       calc((100vw - var(--side-w) - var(--gap) - 2 * var(--pad) - 48px) / 8)
@@ -83,3 +92,21 @@ input[type="checkbox"] { accent-color: var(--accent); }
 /* the best move stays hidden until practice is done */
 
 /* ================= Review on one screen ================= */
+#tacticsFold {
+  display: flex; justify-content: space-between; width: 100%; padding: 0; border: 0; background: none;
+  font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer;
+}
+#tacticsFold::after { content: "Hide"; font-size: 12px; font-weight: 400; color: var(--muted); }
+#tacticsForm.folded #tacticsFold::after { content: "Change filters"; }
+#tacticsForm.folded > :not(h2) { display: none; }
+#tacticsForm h2 { margin: 0; }
+.dock #tacticsNext:enabled { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+:root[data-theme="skeuo"] #tacticsStatus { background: rgba(10, 8, 6, .72); border-radius: 8px; color: #f4efe6; }
+:root[data-theme="skeuo"] #tacticsStatus[data-mood="good"] { color: #8fe39b; }
+:root[data-theme="skeuo"] #tacticsStatus[data-mood="bad"] { color: #ff9d96; }
+.square.wrong { outline: 4px solid var(--danger); outline-offset: -4px; }
+@media (max-height: 520px) {
+  .dock { gap: 2px; }
+  .dock button { padding: 0 2px; font-size: 11px; }
+  .dock .step { flex-basis: 26px; }
+}
