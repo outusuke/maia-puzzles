@@ -8,7 +8,7 @@ let txSelected = null, txTargets = [], txFlip = false, txBusy = true;
 let txPlayed = [], txShown = null, txArrows = { sf: [], maia: [] };
 
 let txPath = "";
-let txWrong = null;
+let txWrong = null, txMiss = null;
 let txWant = {};
 try { txWant = JSON.parse(localStorage.getItem("puzzleEngines")) || {}; } catch {}
 
@@ -306,7 +306,7 @@ function txRender() {
     lastMove: txLast,
     selected: txSelected,
     legalTargets: txTargets,
-    arrows: txArrows.sf.concat(txArrows.maia),
+    arrows: txArrows.sf.concat(txArrows.maia, txFen === txMiss?.after ? txMiss.arrows : []),
     canDrag: (piece) => !txBusy && isPieceOfColor(piece, sideToMove(txFen)),
     onGrab: txClick,
     onSquareClick: txClick,
@@ -449,6 +449,8 @@ async function txAttempt(from, to) {
   const mate = move.san.endsWith("#");
   if (move.uci !== puzzle.ucis[txStep] && !mate) {
     txRate(false);
+    // only the first mistake is explained, since it is the one that was rated
+    txMiss ||= { puzzle, step: txStep, fen, uci: move.uci, san: move.san, after: move.fen, arrows: [] };
     txSay("Not quite. Try again.", "bad");
     txWrong = to;
     return txRender();
@@ -505,10 +507,63 @@ function txLockEngines(locked) {
   tx.sfout.textContent = tx.maiaout.textContent = "";
 }
 
+const txWhy = {
+  panel: document.getElementById("tacticsWhy"),
+  text: document.getElementById("tacticsWhyText"),
+  show: document.getElementById("tacticsWhyShow"),
+};
+
+async function txExplain(miss) {
+  const { puzzle, step, fen, after, san } = miss;
+  const white = sideToMove(fen) === "white";
+  const best = puzzle.sans[step];
+  const analyse = async (at) => (await invoke("engine_lines", { fen: at, depth: 14, multipv: 1 }))[0];
+  // engine scores are from White's side, so flip them to the solver's
+  const pawns = (line) => (white ? 1 : -1) * (line.mate ? Math.sign(line.mate) * 100 : line.scoreCp / 100);
+  const score = (line) => {
+    if (line.mate) return `${pawns(line) > 0 ? "mate" : "mated"} in ${Math.abs(line.mate)}`;
+    return `${pawns(line) > 0 ? "+" : ""}${pawns(line).toFixed(2)}`;
+  };
+  txWhy.panel.hidden = false;
+  txWhy.show.hidden = true;
+  txWhy.text.textContent = `Checking ${san}…`;
+  try {
+    const reply = await analyse(after);
+    const wanted = best.endsWith("#") ? null : await analyse(puzzle.fens[step]);
+    if (txMiss !== miss) return;
+    if (!reply?.ucis.length) {
+      txWhy.text.textContent = `${san} leaves no legal reply, so the game is drawn. ${best} was the move.`;
+      return;
+    }
+    const answer = reply.sans.slice(0, 5).join(" ");
+    const close = wanted && pawns(wanted) - pawns(reply) < 1;
+    const verdict = close ? `${san} is playable, but ${best} is the puzzle’s answer.` : `${san} falls short.`;
+    const compare = wanted ? `${score(wanted)} with ${best}` : `mate with ${best}`;
+    txWhy.text.textContent =
+      `${verdict} The reply is ${answer}. Your score: ${score(reply)}, against ${compare}.`;
+    const [from, to] = uciToSquares(reply.ucis[0]);
+    miss.arrows = [{ from, to, brush: "#e0524d" }];
+    txWhy.show.hidden = false;
+  } catch (err) {
+    if (txMiss === miss) txWhy.text.textContent = `Couldn’t check ${san}: ${err}`;
+  }
+}
+
+txWhy.show.addEventListener("click", () => {
+  const { puzzle, step, uci, after } = txMiss;
+  txPlayed = puzzle.ucis.slice(0, step).concat(uci);
+  txFen = after;
+  txLast = uciToSquares(uci);
+  tx.back.disabled = tx.fwd.disabled = false;
+  txRender();
+});
+
 function txDone(text) {
   txLockEngines(false);
   txMaiaNote(txList[txIndex]);
   txBusy = true;
+  txWrong = null;
+  if (txMiss) txExplain(txMiss);
   tx.hint.disabled = tx.solve.disabled = true;
   tx.next.disabled = txIndex + 1 >= txList.length;
   txSay(`${text} ${txList[txIndex].sans.join(" ")}`, text === "Solved!" ? "good" : "");
@@ -519,7 +574,7 @@ function txDone(text) {
 
 function txAutoNext() {
   const list = txList, index = txIndex, played = txPlayed.length;
-  if (!tx.auto.checked || tx.sf.checked || tx.maia.checked || index + 1 >= list.length) return;
+  if (!tx.auto.checked || tx.sf.checked || tx.maia.checked || txMiss || index + 1 >= list.length) return;
   setTimeout(() => {
     // stay put if the player moved on or is reviewing the moves
     if (txList === list && txIndex === index && txPlayed.length === played) txLoad(index + 1);
@@ -532,6 +587,8 @@ function txLoad(index) {
   txIndex = index;
   txStep = 0;
   txResolved = false;
+  txMiss = null;
+  txWhy.panel.hidden = true;
   txLockEngines(true);
   txShowScore();
   txFen = puzzle.fen;

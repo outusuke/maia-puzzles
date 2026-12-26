@@ -105,6 +105,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 :root[data-theme="skeuo"] #tacticsStatus[data-mood="good"] { color: #8fe39b; }
 :root[data-theme="skeuo"] #tacticsStatus[data-mood="bad"] { color: #ff9d96; }
 .square.wrong { outline: 4px solid var(--danger); outline-offset: -4px; }
+#tacticsWhyText { margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
+#tacticsWhyShow { width: 100%; }
 .analysis .lockNote { margin: 0 0 6px; }
 .analysis:not(:has(#tacticsSf:disabled)) .lockNote { display: none; }
 .engine + .engine { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 8px; }
