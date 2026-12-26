@@ -520,9 +520,10 @@ async function txExplain(miss) {
   const analyse = async (at) => (await invoke("engine_lines", { fen: at, depth: 14, multipv: 1 }))[0];
   // engine scores are from White's side, so flip them to the solver's
   const pawns = (line) => (white ? 1 : -1) * (line.mate ? Math.sign(line.mate) * 100 : line.scoreCp / 100);
-  const score = (line) => {
-    if (line.mate) return `${pawns(line) > 0 ? "mate" : "mated"} in ${Math.abs(line.mate)}`;
-    return `${pawns(line) > 0 ? "+" : ""}${pawns(line).toFixed(2)}`;
+  const other = white ? "Black" : "White";
+  const standing = (line) => {
+    const p = pawns(line);
+    return p >= 3 ? "still winning" : p >= 1 ? "only slightly better" : p > -1 ? "only equal" : p > -3 ? "worse" : "losing";
   };
   txWhy.panel.hidden = false;
   txWhy.show.hidden = true;
@@ -531,18 +532,25 @@ async function txExplain(miss) {
     const reply = await analyse(after);
     const wanted = best.endsWith("#") ? null : await analyse(puzzle.fens[step]);
     if (txMiss !== miss) return;
-    if (!reply?.ucis.length) {
-      txWhy.text.textContent = `${san} leaves no legal reply, so the game is drawn. ${best} was the move.`;
-      return;
+    let outcome = `${san} stalemates, so it’s only a draw.`;
+    if (reply?.ucis.length) {
+      const [answer] = reply.sans;
+      const close = wanted && pawns(wanted) - pawns(reply) < 1;
+      outcome = close ? `${san} is good too, but not the puzzle’s answer.`
+        : reply.mate && pawns(reply) < 0 ? `After ${san}, ${other} plays ${answer}${answer.endsWith("#") ? ", which is checkmate" : " and forces mate"}.`
+        : `After ${san}, ${other} plays ${answer} and you’re ${standing(reply)}.`;
     }
-    const answer = reply.sans.slice(0, 5).join(" ");
-    const close = wanted && pawns(wanted) - pawns(reply) < 1;
-    const verdict = close ? `${san} is playable, but ${best} is the puzzle’s answer.` : `${san} falls short.`;
-    const compare = wanted ? `${score(wanted)} with ${best}` : `mate with ${best}`;
-    txWhy.text.textContent =
-      `${verdict} The reply is ${answer}. Your score: ${score(reply)}, against ${compare}.`;
+    // the engine counts from after the first move, so add that move back
+    const mates = best.endsWith("#") ? 1 : wanted.mate && pawns(wanted) > 0 ? Math.abs(wanted.mate) + 1 : 0;
+    const gain = mates === 1 ? "is checkmate" : mates ? `forces mate in ${mates}`
+      : `leaves you ${standing(wanted).replace(/^(still|only) /, "")}`;
+    txWhy.text.replaceChildren(...[outcome, `${best} ${gain}.`].map(
+      (text) => Object.assign(document.createElement("span"), { textContent: text })));
+    if (!reply?.ucis.length) return;
+    miss.answer = `${other} replies ${reply.sans[0]}`;
     const [from, to] = uciToSquares(reply.ucis[0]);
     miss.arrows = [{ from, to, brush: "#e0524d" }];
+    txWhy.show.textContent = `Show ${other}’s reply`;
     txWhy.show.hidden = false;
   } catch (err) {
     if (txMiss === miss) txWhy.text.textContent = `Couldn’t check ${san}: ${err}`;
@@ -555,6 +563,7 @@ txWhy.show.addEventListener("click", () => {
   txFen = after;
   txLast = uciToSquares(uci);
   tx.back.disabled = tx.fwd.disabled = false;
+  txSay(`You played ${txMiss.san}. ${txMiss.answer}.`, "bad");
   txRender();
 });
 

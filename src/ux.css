@@ -106,6 +106,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 :root[data-theme="skeuo"] #tacticsStatus[data-mood="bad"] { color: #ff9d96; }
 .square.wrong { outline: 4px solid var(--danger); outline-offset: -4px; }
 #tacticsWhyText { margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
+#tacticsWhyText span { display: block; }
+#tacticsWhyText span + span { margin-top: 6px; color: #7fcf8a; }
 #tacticsWhyShow { width: 100%; }
 .analysis .lockNote { margin: 0 0 6px; }
 .analysis:not(:has(#tacticsSf:disabled)) .lockNote { display: none; }
