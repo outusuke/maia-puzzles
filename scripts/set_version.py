@@ -17,7 +17,7 @@ if not re.fullmatch(r"\d+\.\d+\.\d+", version):
 TARGETS = [
     ("src-tauri/tauri.conf.json", r'("version":\s*")[^"]*(")'),
     ("src-tauri/Cargo.toml", r'(?m)(^version\s*=\s*")[^"]*(")'),
-    ("src-tauri/Cargo.lock", r'(\[\[package\]\]\r?\nname = "maia-chess"\r?\nversion = ")[^"]*(")'),
+    ("src-tauri/Cargo.lock", r'(\[\[package\]\]\r?\nname = "maia-puzzles"\r?\nversion = ")[^"]*(")'),
 ]
 
 check = "--check" in sys.argv

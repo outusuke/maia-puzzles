@@ -1,5 +1,5 @@
 [package]
-name = "maia-chess"
+name = "maia-puzzles"
 version = "1.0.0"
 description = "Offline chess puzzles with Maia-3 and Stockfish"
 license = "GPL-3.0"
@@ -29,7 +29,7 @@ name = "maia_chess_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [[bin]]
-name = "maia-chess"
+name = "maia-puzzles"
 path = "src/main.rs"
 
 [profile.release]
