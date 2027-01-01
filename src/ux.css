@@ -112,6 +112,13 @@ input[type="checkbox"] { accent-color: var(--accent); }
 #tacticsFacts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 10px; font-size: 14px; }
 #tacticsFacts dt { color: var(--muted); }
 #tacticsFacts dd { margin: 0; overflow-wrap: anywhere; }
+.comboBox { position: relative; flex: 1; min-width: 0; }
+.comboBox input { width: 100%; min-height: 40px; padding: 0 36px 0 10px; box-sizing: border-box; font: inherit; color: inherit; background: var(--panel-bg-2); border: 1px solid var(--border); border-radius: 10px; }
+.comboBox button { position: absolute; top: 0; right: 0; width: 36px; height: 100%; border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
+#tacticsOpenings { list-style: none; margin: 0 0 8px; padding: 4px; max-height: 240px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-bg-2); }
+#tacticsOpenings li { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px; border-radius: 6px; cursor: pointer; }
+#tacticsOpenings li[aria-selected="true"], #tacticsOpenings li[role="option"]:hover { background: var(--border); }
+#tacticsOpenings li span { color: var(--muted); font-size: 12px; }
 .analysis .lockNote { margin: 0 0 6px; }
 .analysis:not(:has(#tacticsSf:disabled)) .lockNote { display: none; }
 .engine + .engine { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 8px; }

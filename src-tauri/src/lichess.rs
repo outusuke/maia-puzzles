@@ -69,11 +69,17 @@ fn parse(line: &str) -> Option<Puzzle> {
     Some(Puzzle { start, setup, themes, popularity, plays, game, opening, id: cols[0].to_string(), rating: cols.get(3)?.parse().ok()?, fen, ucis, sans, fens })
 }
 
-fn matches(line: &str, min: i32, max: i32, theme: &str) -> bool {
+// the first opening tag is the family, later ones are variations
+fn family(cols: &[&str]) -> Option<String> {
+    cols.get(9).and_then(|tags| tags.split_whitespace().next()).map(|tag| tag.replace('_', " "))
+}
+
+fn matches(line: &str, min: i32, max: i32, theme: &str, opening: &str) -> bool {
     let cols: Vec<&str> = line.split(',').collect();
     let rated = cols.get(3).and_then(|r| r.parse::<i32>().ok());
     rated.is_some_and(|r| r >= min && r <= max)
         && (theme.is_empty() || cols.get(7).is_some_and(|t| t.split_whitespace().any(|x| x == theme)))
+        && (opening.is_empty() || family(&cols).as_deref() == Some(opening))
 }
 
 const MAGIC: &[u8; 8] = b"PZPACK04";
@@ -210,7 +216,7 @@ fn shuffle<T>(items: &mut [T], seed: &mut u64) {
     }
 }
 
-fn pick(pack: &Path, min: i32, max: i32, theme: &str, limit: usize) -> std::io::Result<Vec<String>> {
+fn pick(pack: &Path, min: i32, max: i32, theme: &str, opening: &str, limit: usize) -> std::io::Result<Vec<String>> {
     let mut file = File::open(pack)?;
     let mut blocks = read_index(&mut file)?;
     blocks.retain(|b| b.bucket >= bucket(min) && b.bucket <= bucket(max));
@@ -225,7 +231,7 @@ fn pick(pack: &Path, min: i32, max: i32, theme: &str, limit: usize) -> std::io::
         file.seek(SeekFrom::Start(block.offset))?;
         file.read_exact(&mut data)?;
         let text = String::from_utf8_lossy(&zstd::decode_all(data.as_slice())?).into_owned();
-        let mut found: Vec<String> = text.lines().filter(|l| matches(l, min, max, theme)).map(String::from).collect();
+        let mut found: Vec<String> = text.lines().filter(|l| matches(l, min, max, theme, opening)).map(String::from).collect();
         shuffle(&mut found, &mut seed);
         // a few per block for variety; the rest only if rare filters run short
         let rest = found.split_off(found.len().min(PER_BLOCK));
@@ -313,16 +319,41 @@ fn import(app: &tauri::AppHandle, picked: tauri_plugin_dialog::FilePath) -> std:
 }
 
 #[tauri::command(async)]
-pub fn load_puzzles(app: tauri::AppHandle, path: String, min: i32, max: i32, theme: String, limit: usize, filters: Filters) -> Result<Vec<Puzzle>, String> {
+pub fn load_puzzles(app: tauri::AppHandle, path: String, min: i32, max: i32, theme: String, opening: String, limit: usize, filters: Filters) -> Result<Vec<Puzzle>, String> {
     use tauri::Manager;
     let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    load_from(&data_dir, &path, min, max, &theme, limit, filters)
+    load_from(&data_dir, &path, min, max, &theme, &opening, limit, filters)
 }
 
-fn load_from(data_dir: &Path, path: &str, min: i32, max: i32, theme: &str, limit: usize, filters: Filters) -> Result<Vec<Puzzle>, String> {
+fn load_from(data_dir: &Path, path: &str, min: i32, max: i32, theme: &str, opening: &str, limit: usize, filters: Filters) -> Result<Vec<Puzzle>, String> {
     let pack = open_pack(data_dir, path.trim(), filters)?;
-    let rows = pick(&pack, min, max, theme, limit).map_err(|e| format!("Can't read the puzzle pack: {e}"))?;
+    let rows = pick(&pack, min, max, theme, opening, limit).map_err(|e| format!("Can't read the puzzle pack: {e}"))?;
     Ok(rows.iter().filter_map(|l| parse(l)).collect())
+}
+
+fn count_openings(pack: &Path) -> std::io::Result<Vec<(String, u32)>> {
+    let mut file = File::open(pack)?;
+    let mut counts: BTreeMap<String, u32> = BTreeMap::new();
+    for block in read_index(&mut file)? {
+        let mut data = vec![0; block.len as usize];
+        file.seek(SeekFrom::Start(block.offset))?;
+        file.read_exact(&mut data)?;
+        for line in String::from_utf8_lossy(&zstd::decode_all(data.as_slice())?).lines() {
+            let cols: Vec<&str> = line.split(',').collect();
+            if let Some(name) = family(&cols) {
+                *counts.entry(name).or_default() += 1;
+            }
+        }
+    }
+    Ok(counts.into_iter().collect())
+}
+
+#[tauri::command(async)]
+pub fn list_openings(app: tauri::AppHandle, path: String, filters: Filters) -> Result<Vec<(String, u32)>, String> {
+    use tauri::Manager;
+    let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let pack = open_pack(&data_dir, path.trim(), filters)?;
+    count_openings(&pack).map_err(|e| format!("Can't read the puzzle pack: {e}"))
 }
 
 #[cfg(test)]
@@ -343,10 +374,18 @@ mod tests {
     }
 
     #[test]
+    fn filters_by_opening_family() {
+        let row = format!("{ROW}Italian_Game Italian_Game_Two_Knights");
+        assert!(matches(&row, 1800, 1900, "", "Italian Game"));
+        assert!(!matches(&row, 1800, 1900, "", "Italian Game Two Knights"));
+        assert!(!matches(ROW, 1800, 1900, "", "Italian Game"));
+    }
+
+    #[test]
     fn filters_by_rating_and_theme() {
-        assert!(matches(ROW, 1800, 1900, "long"));
-        assert!(!matches(ROW, 1900, 2000, ""));
-        assert!(!matches(ROW, 1800, 1900, "lon"));
+        assert!(matches(ROW, 1800, 1900, "long", ""));
+        assert!(!matches(ROW, 1900, 2000, "", ""));
+        assert!(!matches(ROW, 1800, 1900, "lon", ""));
     }
 
     #[test]
@@ -365,7 +404,7 @@ mod tests {
         let (source, pack) = (dir.join("db.csv"), dir.join("db.pack"));
         fs::write(&source, format!("{ROW}\n").repeat(11)).unwrap();
         build_pack(&source, &pack, Filters { per_band: 10, ..Filters::default() }).unwrap();
-        let all = pick(&pack, 1800, 1899, "", usize::MAX).unwrap();
+        let all = pick(&pack, 1800, 1899, "", "", usize::MAX).unwrap();
         assert_eq!(all.len(), 10);
         fs::remove_dir_all(dir).unwrap();
     }
@@ -379,19 +418,19 @@ mod tests {
         fs::write(&source, zstd::encode_all(csv.as_bytes(), 3).unwrap()).unwrap();
         let path = source.to_string_lossy().into_owned();
         let data = dir.join("data");
-        assert_eq!(load_from(&data, &path, 1800, 1900, "long", 50, Filters::default()).unwrap().len(), 50);
+        assert_eq!(load_from(&data, &path, 1800, 1900, "long", "", 50, Filters::default()).unwrap().len(), 50);
         assert!(data.join("db.pack").exists());
         assert!(!dir.join("db.pack").exists());
-        let kept = pick(&data.join("db.pack"), 1800, 1900, "", 1).unwrap();
+        let kept = pick(&data.join("db.pack"), 1800, 1900, "", "", 1).unwrap();
         assert_eq!(kept, [ROW]);
         let strict = Filters { plays: 9000, ..Filters::default() };
-        assert!(load_from(&data, &path, 1800, 1900, "", 1, strict).is_err());
+        assert!(load_from(&data, &path, 1800, 1900, "", "", 1, strict).is_err());
         let narrow = Filters { per_band: 10, ..Filters::default() };
-        assert_eq!(load_from(&data, &path, 1800, 1900, "", 50, narrow).unwrap().len(), 10);
+        assert_eq!(load_from(&data, &path, 1800, 1900, "", "", 50, narrow).unwrap().len(), 10);
         assert_eq!(import_name(&source).unwrap(), "puzzles.csv.zst");
         assert_eq!(import_name(&data.join("db.pack")).unwrap(), "puzzles.pack");
         fs::remove_file(&source).unwrap();
-        assert!(load_from(&data, &path, 100, 200, "", 50, Filters::default()).unwrap().is_empty());
+        assert!(load_from(&data, &path, 100, 200, "", "", 50, Filters::default()).unwrap().is_empty());
         fs::remove_dir_all(dir).unwrap();
     }
 }

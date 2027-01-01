@@ -68,6 +68,7 @@ function txPerformance([solved, tries, ratings]) {
 function txTrain(name, label) {
   if (![...tx.theme.options].some((o) => o.value === name)) tx.theme.add(new Option(label, name));
   tx.theme.value = name;
+  txSetOpening("");
   tx.form.requestSubmit(tx.form.querySelector('button[type="submit"]'));
 }
 
@@ -697,7 +698,7 @@ tx.form.addEventListener("submit", async (e) => {
   const [min, max] = txBounds();
   try {
     const found = await invoke("load_puzzles", {
-      path: txPath, min, max, theme: tx.theme.value, limit: 50, filters: packFilters(),
+      path: txPath, min, max, theme: tx.theme.value, opening: txOpening, limit: 50, filters: packFilters(),
     });
     if (found.length) {
       txList = found;

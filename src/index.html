@@ -56,6 +56,13 @@
             <input type="number" id="tacticsMax" value="1600" step="100" aria-label="maximum rating">
           </div>
           <p class="hint" id="tacticsRange"></p>
+          <div class="inlineRow"><label for="tacticsOpening">Opening</label>
+            <div class="comboBox">
+              <input type="text" id="tacticsOpening" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="tacticsOpenings" placeholder="Any" autocomplete="off" spellcheck="false">
+              <button type="button" id="tacticsOpeningClear" aria-label="clear opening" hidden>×</button>
+            </div>
+          </div>
+          <ul id="tacticsOpenings" role="listbox" aria-label="openings" hidden></ul>
           <div class="inlineRow"><label for="tacticsTheme">Theme</label>
             <select id="tacticsTheme">
               <option value="">Any</option>
@@ -291,5 +298,6 @@
   <script src="about.js"></script>
   <script src="rating.js"></script>
   <script src="tactics.js"></script>
+  <script src="openings.js"></script>
 </body>
 </html>

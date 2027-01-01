@@ -344,6 +344,7 @@ pub fn run() {
             list_models,
             app_version,
             lichess::load_puzzles,
+            lichess::list_openings,
             lichess::pick_puzzle_file,
         ])
         .build(tauri::generate_context!())
