@@ -17,6 +17,10 @@ pub struct Puzzle {
     sans: Vec<String>,
     fens: Vec<String>,
     themes: Vec<String>,
+    popularity: Option<i32>,
+    plays: Option<u32>,
+    game: String,
+    opening: String,
     start: String,
     setup: String,
 }
@@ -57,7 +61,12 @@ fn parse(line: &str) -> Option<Puzzle> {
         return None;
     }
     let themes = cols.get(7).map_or_else(Vec::new, |t| t.split_whitespace().map(String::from).collect());
-    Some(Puzzle { start, setup, themes, id: cols[0].to_string(), rating: cols.get(3)?.parse().ok()?, fen, ucis, sans, fens })
+    let popularity = cols.get(5).and_then(|c| c.parse().ok());
+    let plays = cols.get(6).and_then(|c| c.parse().ok());
+    let game = cols.get(8).map_or_else(String::new, |url| url.to_string());
+    // the last tag is the most specific variation
+    let opening = cols.get(9).and_then(|tags| tags.split_whitespace().last()).map_or_else(String::new, |tag| tag.replace('_', " "));
+    Some(Puzzle { start, setup, themes, popularity, plays, game, opening, id: cols[0].to_string(), rating: cols.get(3)?.parse().ok()?, fen, ucis, sans, fens })
 }
 
 fn matches(line: &str, min: i32, max: i32, theme: &str) -> bool {

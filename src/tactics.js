@@ -610,6 +610,41 @@ txWhy.show.addEventListener("click", () => {
   txRender();
 });
 
+// themes and opening can give the answer away, so they wait until the puzzle is over
+function txShowInfo(puzzle, done) {
+  const words = (theme) => theme.replace(/([A-Z]|\d+)/g, " $1").toLowerCase();
+  const facts = [
+    ["Rating", puzzle.rating],
+    ["Played", puzzle.plays?.toLocaleString()],
+    ["Popularity", puzzle.popularity != null && `${puzzle.popularity} out of 100`],
+    ["Your moves", done && Math.ceil(puzzle.ucis.length / 2)],
+    ["Themes", done ? puzzle.themes?.map(words).join(", ") : "shown when you finish"],
+    ["Opening", done && puzzle.opening],
+    ["ID", puzzle.id],
+  ].filter(([, value]) => value);
+  document.getElementById("tacticsFacts").replaceChildren(...facts.flatMap(([name, value]) => [
+    Object.assign(document.createElement("dt"), { textContent: name }),
+    Object.assign(document.createElement("dd"), { textContent: value }),
+  ]));
+  document.getElementById("tacticsGame").hidden = !(done && puzzle.game);
+  document.getElementById("tacticsInfo").hidden = false;
+}
+
+async function txCopy(button, text) {
+  const label = button.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    button.textContent = "Copied";
+    setTimeout(() => (button.textContent = label), 1200);
+  } catch {
+    txSay(text);
+  }
+}
+
+document.getElementById("tacticsLink").addEventListener("click", (e) =>
+  txCopy(e.currentTarget, `https://lichess.org/training/${txList[txIndex].id}`));
+document.getElementById("tacticsGame").addEventListener("click", (e) => txCopy(e.currentTarget, txList[txIndex].game));
+
 function txDone(text) {
   txLockEngines(false);
   txMaiaNote(txList[txIndex]);
@@ -620,6 +655,7 @@ function txDone(text) {
   txDoneStatus = [`${text} ${txList[txIndex].sans.join(" ")}`, text === "Solved!" ? "good" : ""];
   txWrong = null;
   if (txMiss) txExplain(txMiss);
+  txShowInfo(txList[txIndex], true);
   tx.hint.disabled = tx.solve.disabled = true;
   tx.next.disabled = txIndex + 1 >= txList.length;
   txSay(`${text} ${txList[txIndex].sans.join(" ")}`, text === "Solved!" ? "good" : "");
@@ -650,6 +686,7 @@ function txLoad(index) {
   txLockEngines(true);
   txShowScore();
   txFen = puzzle.fen;
+  txShowInfo(puzzle, false);
   txLast = null;
   txPlayed = [];
   tx.back.disabled = tx.fwd.disabled = true;

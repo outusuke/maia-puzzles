@@ -109,6 +109,9 @@ input[type="checkbox"] { accent-color: var(--accent); }
 #tacticsWhyText span { display: block; }
 #tacticsWhyText span + span { margin-top: 6px; color: #7fcf8a; }
 #tacticsWhyShow { width: 100%; }
+#tacticsFacts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 10px; font-size: 14px; }
+#tacticsFacts dt { color: var(--muted); }
+#tacticsFacts dd { margin: 0; overflow-wrap: anywhere; }
 .analysis .lockNote { margin: 0 0 6px; }
 .analysis:not(:has(#tacticsSf:disabled)) .lockNote { display: none; }
 .engine + .engine { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 8px; }
