@@ -213,7 +213,7 @@ fn engine_lines(
     let sign = if board.side_to_move() == chess::Color::White { 1 } else { -1 };
 
     let mut lines = with_stockfish(&app, state.inner(), |eng| {
-        eng.analyze(&fen, depth, multipv, Duration::from_secs(60))
+        eng.analyze(&fen, depth, multipv, Duration::from_secs(5))
     })?;
     lines.sort_by_key(|l| l.multipv);
 

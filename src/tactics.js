@@ -356,7 +356,7 @@ function txLatestOnly(run) {
     while (next) {
       const latest = next;
       next = null;
-      await run(...latest);
+      await run(...latest).catch((err) => console.error(err));
     }
     busy = false;
   };
@@ -403,6 +403,7 @@ async function txMaia(startFen, ucis, stale) {
 function txSeek(count) {
   const puzzle = txList[txIndex];
   const line = txLine || puzzle;
+  count = Math.max(0, Math.min(count, line.ucis.length));
   txPlayed = line.ucis.slice(0, count);
   txFen = count ? line.fens[count - 1] : puzzle.fen;
   const last = count ? line.ucis[count - 1] : puzzle.setup;
@@ -603,7 +604,8 @@ txWhy.show.addEventListener("click", () => {
   tx.solve.disabled = false;
   txFen = after;
   txLast = uciToSquares(uci);
-  tx.back.disabled = tx.fwd.disabled = false;
+  tx.back.disabled = false;
+  tx.fwd.disabled = true;
   txSay(`You played ${txMiss.san}. ${txMiss.answer}.`, "bad");
   txRender();
 });
