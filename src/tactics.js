@@ -644,7 +644,7 @@ function txDone(text) {
 
 function txAutoNext() {
   const list = txList, index = txIndex, played = txPlayed.length;
-  if (!tx.auto.checked || tx.sf.checked || tx.maia.checked || txMiss || index + 1 >= list.length) return;
+  if (!tx.auto.checked || txMiss || index + 1 >= list.length) return;
   setTimeout(() => {
     // stay put if the player moved on or is reviewing the moves
     if (txList === list && txIndex === index && txPlayed.length === played && !txBranched && !txSelected) txLoad(index + 1);
