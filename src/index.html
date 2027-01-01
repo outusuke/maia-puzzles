@@ -15,6 +15,11 @@
       <button type="button" data-tab="puzzles" aria-current="page">Puzzles</button>
       <button type="button" data-tab="dashboard">Dashboard</button>
     </nav>
+    <button type="button" class="aboutOpen" aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+    </button>
     <main>
     <div class="tabPanel active" id="puzzlesTab">
       <section class="boardCol">
@@ -162,14 +167,6 @@
           <p id="tacticsWhyText" aria-live="polite"></p>
           <button type="button" class="small" id="tacticsWhyShow" hidden>Show on board</button>
         </div>
-        <div class="panel" id="tacticsInfo" hidden>
-          <h2>This puzzle</h2>
-          <dl id="tacticsFacts"></dl>
-          <div class="actions">
-            <button type="button" class="small" id="tacticsLink">Copy puzzle link</button>
-            <button type="button" class="small" id="tacticsGame">Copy game link</button>
-          </div>
-        </div>
         <div class="panel analysis">
           <h2>Analysis</h2>
           <p class="hint lockNote">Unlocks when you solve the puzzle or view the solution.</p>
@@ -187,6 +184,14 @@
             <div id="tacticsMaiaOut" class="engOut" aria-live="polite"></div>
           </div>
         </div>
+        <details class="panel" id="tacticsInfo" hidden>
+          <summary>Puzzle details</summary>
+          <dl id="tacticsFacts"></dl>
+          <div class="actions">
+            <button type="button" class="small" id="tacticsLink">Copy puzzle link</button>
+            <button type="button" class="small" id="tacticsGame">Copy game link</button>
+          </div>
+        </details>
         <div class="panel">
           <p id="tacticsScore" aria-live="polite"></p>
           <svg id="tacticsGraph" viewBox="0 0 100 30" preserveAspectRatio="none" width="100%" height="48" role="img" aria-label="rating history" style="color: var(--accent)">
@@ -194,9 +199,8 @@
           </svg>
           <div id="tacticsWeak"></div>
           <p id="tacticsNote" aria-live="polite"></p>
-          <label><input type="checkbox" id="tacticsAuto" checked> Auto-next after a solve</label>
+          <label class="engTitle autoRow"><span>Auto-next after a solve</span><input type="checkbox" role="switch" id="tacticsAuto" checked></label>
         </div>
-        <button type="button" class="small aboutOpen">Settings</button>
       </aside>
     </div>
     <div class="tabPanel" id="dashboardTab">

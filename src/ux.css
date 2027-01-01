@@ -141,6 +141,15 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .maiaRow { grid-template-columns: 4em 1fr 3.5em; }
 .maiaRow i { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--eng) calc(var(--p) * 100%), var(--panel-bg-2) 0); }
 .maiaRow span { text-align: right; color: var(--muted); }
+.aboutOpen {
+  position: fixed; top: calc(env(safe-area-inset-top, 0px) + 4px); right: 8px; z-index: 11; display: grid; place-items: center;
+  width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer;
+}
+.aboutOpen:hover { background: var(--panel-bg-2); color: var(--text, #f4efe6); }
+#tacticsInfo summary { min-height: 24px; font-weight: 700; cursor: pointer; }
+#tacticsInfo[open] summary { margin-bottom: 10px; }
+.autoRow { --eng: var(--accent); justify-content: space-between; min-height: 44px; margin-top: 10px; border-top: 1px solid var(--border); padding-top: 6px; font-size: 14px; }
+@media (max-width: 759px) { #tacticsStatus { padding-right: 52px; } }
 @media (max-height: 520px) {
   .dock { gap: 2px; }
   .dock button { padding: 0 2px; font-size: 11px; }
