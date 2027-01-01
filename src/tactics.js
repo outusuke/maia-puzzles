@@ -349,7 +349,13 @@ async function txStockfish(fen, stale) {
     if (stale()) return;
     tx.sfout.textContent = lines.length ? "" : "No moves to analyze.";
     for (const line of lines) {
-      tx.sfout.append(txEngineRow("sfRow", ["b", formatEngineEval(line)], ["span", line.sans.slice(0, 6).join(" ")]));
+      const row = txEngineRow("sfRow", ["b", formatEngineEval(line)], ["span", ""]);
+      row.lastChild.append(...line.sans.slice(0, 6).map((san, i) => {
+        const button = Object.assign(document.createElement("button"), { type: "button", textContent: san });
+        button.addEventListener("click", () => txPlayLine(line, i + 1));
+        return button;
+      }));
+      tx.sfout.append(row);
     }
     const best = lines[0]?.ucis.length && uciToSquares(lines[0].ucis[0]);
     txArrows.sf = best ? [{ from: best[0], to: best[1], brush: "blue" }] : [];
@@ -367,8 +373,9 @@ async function txMaia(startFen, ucis, stale) {
     if (stale()) return;
     tx.maiaout.textContent = data.moves.length ? "" : "No moves to analyze.";
     for (const m of data.moves.slice(0, 4)) {
-      const row = txEngineRow("maiaRow", ["b", m.san], ["i", ""], ["span", hiPct(m.prob)]);
+      const row = txEngineRow("maiaRow", ["button", m.san], ["i", ""], ["span", hiPct(m.prob)]);
       row.style.setProperty("--p", m.prob);
+      row.addEventListener("click", () => txAttempt(...uciToSquares(m.uci)));
       tx.maiaout.append(row);
     }
     txArrows.maia = hiArrowsFrom(data);
@@ -451,6 +458,19 @@ function txExplore(move) {
   tx.solve.disabled = false;
   txSay("Trying your own moves. Press Solution to go back.");
   txRender();
+}
+
+// the whole variation is kept, so the arrows can carry on past the clicked move
+function txPlayLine(line, upTo) {
+  const count = txPlayed.length;
+  txLine = {
+    ucis: txPlayed.concat(line.ucis.slice(0, line.fens.length)),
+    fens: (txLine || txList[txIndex]).fens.slice(0, count).concat(line.fens),
+  };
+  txBranched = true;
+  tx.solve.disabled = false;
+  txSay("Following Stockfish’s line. Press Solution to go back.");
+  txSeek(count + upTo);
 }
 
 async function txAttempt(from, to) {
