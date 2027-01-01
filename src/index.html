@@ -265,6 +265,20 @@
       </div>
       <p class="hint">Fewer puzzles make a smaller pack. A change rebuilds it on the next load, using your download.</p>
 
+      <h3>Your progress</h3>
+      <div class="actions">
+        <button type="button" class="small" id="backupExport">Export</button>
+        <button type="button" class="small" id="backupImport">Import</button>
+      </div>
+      <p class="hint" id="backupStatus" role="status"></p>
+      <div id="backupChoices" hidden>
+        <p class="hint">Merge keeps your settings and adds the backup’s puzzles. Replace discards what’s here.</p>
+        <div class="actions">
+          <button type="button" class="small" id="backupMerge">Merge</button>
+          <button type="button" class="small" id="backupReplace">Replace</button>
+          <button type="button" class="small" id="backupCancel">Cancel</button>
+        </div>
+      </div>
       <h3>Board</h3>
       <label class="checkRow"><input type="checkbox" id="pref-destinations" checked /> Show piece destinations</label>
       <h3>Theme</h3>
@@ -299,5 +313,6 @@
   <script src="rating.js"></script>
   <script src="tactics.js"></script>
   <script src="openings.js"></script>
+  <script src="backup.js"></script>
 </body>
 </html>

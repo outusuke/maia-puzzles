@@ -1,3 +1,4 @@
+mod backup;
 mod bundled;
 mod engine;
 mod game;
@@ -345,6 +346,8 @@ pub fn run() {
             app_version,
             lichess::load_puzzles,
             lichess::list_openings,
+            backup::save_backup,
+            backup::open_backup,
             lichess::pick_puzzle_file,
         ])
         .build(tauri::generate_context!())
