@@ -1,6 +1,6 @@
 const tx = Object.fromEntries(
   ["Board", "Promo", "Form", "Pick", "Min", "Max", "Theme", "Status", "Hint", "Solve", "Next",
-    "Back", "Fwd", "Redo", "Auto", "Sf", "SfOut", "Maia", "MaiaOut", "Rating", "Level", "Custom", "Range"]
+    "Back", "Fwd", "Auto", "Sf", "SfOut", "Maia", "MaiaOut", "Rating", "Level", "Custom", "Range"]
     .map((n) => [n.toLowerCase(), document.getElementById("tactics" + n)]));
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 let txList = [], txIndex = 0, txStep = 0, txFen = START_FEN, txLast = null;
@@ -43,11 +43,11 @@ async function txModelId() {
 
 let txScore = { r: 1500, rd: 500, vol: 0.09, seen: [] };
 try { txScore = JSON.parse(localStorage.getItem("puzzleScore")) || txScore; } catch {}
-let txRedo = false, txResolved = false;
-txScore.missed ||= [];
+let txResolved = false;
 txScore.history ||= [];
 txScore.perf ||= {};
 delete txScore.themes;
+delete txScore.missed;
 // these describe length or source rather than a skill to train
 const SKIP_THEMES = ["oneMove", "short", "long", "veryLong", "crushing", "advantage", "equality",
   "master", "masterVsMaster", "superGM"];
@@ -206,27 +206,8 @@ document.querySelector(".tabs").addEventListener("click", (e) => {
   if (button) txShowTab(button.dataset.tab);
 });
 
-const REDO_DELAY = 24 * 60 * 60 * 1000;
-
-function txDue() {
-  return txScore.missed.filter((m) => m.due <= Date.now());
-}
-
-function txShowRedo() {
-  const due = txDue().length;
-  tx.redo.textContent = `Redo missed (${due})`;
-  tx.redo.disabled = due === 0;
-}
-
 function txSaveScore() {
   try { localStorage.setItem("puzzleScore", JSON.stringify(txScore)); } catch {}
-  txShowRedo();
-}
-
-function txSchedule(puzzle, solved) {
-  txScore.missed = txScore.missed.filter((m) => m.puzzle.id !== puzzle.id);
-  if (!solved) txScore.missed = txScore.missed.concat({ puzzle, due: Date.now() + REDO_DELAY }).slice(-500);
-  txSaveScore();
 }
 
 function txShowGraph() {
@@ -276,7 +257,6 @@ function txRate(won) {
   if (txResolved) return;
   txResolved = true;
   const puzzle = txList[txIndex], { id, rating } = puzzle;
-  if (txRedo) return txSchedule(puzzle, won);
   if (txScore.seen.includes(id)) return;
   const before = Math.round(txScore.r);
   if (!txScore.history.length) txScore.history.push(before);
@@ -284,8 +264,7 @@ function txRate(won) {
   txScore.history = txScore.history.concat(Math.round(txScore.r)).slice(-500);
   txCountThemes(puzzle.themes, won, rating);
   txScore.seen = txScore.seen.concat(id).slice(-5000);
-  if (won) txSaveScore();
-  else txSchedule(puzzle, false);
+  txSaveScore();
   txShowGraph();
   txShowWeak();
   txShowScore(Math.round(txScore.r) - before);
@@ -322,10 +301,8 @@ function txRender() {
   tx.board.querySelector(`.square[data-square="${txWrong}"]`)?.classList.add("wrong");
 }
 
-// misses saved by older builds have no setup move
 function txHistory(puzzle, ucis) {
-  if (!puzzle) return [START_FEN, ucis];
-  return puzzle.setup ? [puzzle.start, [puzzle.setup, ...ucis]] : [puzzle.fen, ucis];
+  return puzzle ? [puzzle.start, [puzzle.setup, ...ucis]] : [START_FEN, ucis];
 }
 
 function txAnalyse(key) {
@@ -704,8 +681,6 @@ function txLoad(index) {
     txSay(`Puzzle ${index + 1} of ${txList.length}, rated ${puzzle.rating}. ${txFlip ? "Black" : "White"} to move.`);
     txRender();
   };
-  // misses saved by older builds have no setup move
-  if (!puzzle.setup) return start();
   txSay("Opponent to move…");
   renderChessBoard(tx.board, puzzle.start, { flipped: txFlip });
   setTimeout(start, 600);
@@ -725,7 +700,6 @@ tx.form.addEventListener("submit", async (e) => {
       path: txPath, min, max, theme: tx.theme.value, limit: 50, filters: packFilters(),
     });
     if (found.length) {
-      txRedo = false;
       txList = found;
       txFold(true);
       txLoad(0);
@@ -760,18 +734,10 @@ tx.solve.addEventListener("click", () => {
   txRate(false);
   txDone("Solution:");
 });
-tx.redo.addEventListener("click", () => {
-  const due = txDue();
-  if (!due.length) return txShowRedo();
-  txRedo = true;
-  txList = due.map((m) => m.puzzle);
-  txLoad(0);
-});
 try { tx.auto.checked = localStorage.getItem("puzzleAuto") !== "off"; } catch {}
 tx.auto.addEventListener("change", () => {
   try { localStorage.setItem("puzzleAuto", tx.auto.checked ? "on" : "off"); } catch {}
 });
-txShowRedo();
 tx.next.addEventListener("click", () => txLoad(txIndex + 1));
 tx.back.addEventListener("click", () => txSeek(txPlayed.length - 1));
 tx.fwd.addEventListener("click", () => txSeek(txPlayed.length + 1));
