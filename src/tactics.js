@@ -208,7 +208,9 @@ document.querySelector(".tabs").addEventListener("click", (e) => {
 });
 
 function txSaveScore() {
+  txScore.at = Date.now();
   try { localStorage.setItem("puzzleScore", JSON.stringify(txScore)); } catch {}
+  window.txSync?.();
 }
 
 function txShowGraph() {

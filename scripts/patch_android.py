@@ -87,6 +87,8 @@ def main() -> int:
             "            isAppearanceLightStatusBars = false\n"
             "            isAppearanceLightNavigationBars = false\n"
             "        }\n"
+            "        // creates Android/media/<package>, the folder Syncthing shares\n"
+            "        externalMediaDirs.firstOrNull()\n"
         )
         if "super.onCreate(savedInstanceState)" in kt:
             kt = kt.replace("super.onCreate(savedInstanceState)\n", "super.onCreate(savedInstanceState)\n" + call, 1)

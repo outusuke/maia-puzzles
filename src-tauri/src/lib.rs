@@ -8,6 +8,7 @@ mod lichess;
 mod native_stockfish;
 #[cfg(not(target_os = "android"))]
 mod process_stockfish;
+mod sync;
 
 use bundled::list_models;
 use chess::{Board, Piece, Square};
@@ -348,6 +349,9 @@ pub fn run() {
             lichess::list_openings,
             backup::save_backup,
             backup::open_backup,
+            sync::sync_read,
+            sync::sync_write,
+            sync::pick_sync_folder,
             lichess::pick_puzzle_file,
         ])
         .build(tauri::generate_context!())

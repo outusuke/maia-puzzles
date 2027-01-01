@@ -154,6 +154,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 #tacticsInfo[open] summary { margin-bottom: 10px; }
 .autoRow { --eng: var(--accent); justify-content: space-between; min-height: 44px; margin-top: 10px; border-top: 1px solid var(--border); padding-top: 6px; font-size: 14px; }
 @media (max-width: 759px) { #tacticsStatus { padding-right: 52px; } }
+#syncDir { flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; font: inherit; color: inherit; background: var(--panel-bg-2); border: 1px solid var(--border); border-radius: 10px; }
 @media (max-height: 520px) {
   .dock { gap: 2px; }
   .dock button { padding: 0 2px; font-size: 11px; }
